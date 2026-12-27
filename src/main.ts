@@ -120,8 +120,28 @@ function showTitle() {
     <section class="panel title-panel">
       <img class="title-emblem" src="./night-ember-emblem.svg" alt="불빛의 심장 휘장">
       <h1>불빛의 심장</h1>
-      <p>어둠이 몰려옵니다. 중앙의 불꽃을 지키며 가능한 한 오래 버티세요.</p>
-      <p>WASD 또는 방향키로 이동합니다. 공격은 가장 가까운 적을 자동으로 조준합니다.</p>
+      <p class="title-intro">몰려오는 괴물을 처치하고 중앙의 불꽃을 지키세요.</p>
+      <section class="guide" aria-labelledby="guide-title">
+        <h2 id="guide-title">처음이라면</h2>
+        <div class="guide-grid">
+          <div class="guide-item">
+            <strong>이동</strong>
+            <span>PC는 WASD·방향키, 모바일은 화면 왼쪽 조이스틱으로 움직입니다.</span>
+          </div>
+          <div class="guide-item">
+            <strong>자동 전투</strong>
+            <span>기본 탄환이 가장 가까운 적을 자동으로 공격합니다. 적을 처치하면 잔불이 늘어납니다.</span>
+          </div>
+          <div class="guide-item">
+            <strong>웨이브 강화</strong>
+            <span>웨이브를 버티면 3가지 강화 중 하나를 고릅니다. 연쇄 번개·관통 레이저·폭탄도 해금할 수 있습니다.</span>
+          </div>
+          <div class="guide-item ember-note">
+            <strong>잔불이란?</strong>
+            <span>현재는 처치 수를 나타내는 기록입니다. 상점이나 강화 구매에는 아직 사용할 수 없습니다.</span>
+          </div>
+        </div>
+      </section>
       <div class="main-actions">
         <button id="start">새 불꽃 시작</button>
         ${saved ? '<button id="continue">이어하기</button>' : ''}

@@ -87,6 +87,29 @@ button:hover { background: #334155; border-color: #93c5fd; }
 .panel h1 { margin: 0 0 8px; font-size: clamp(32px, 7vw, 64px); letter-spacing: .02em; }
 .panel h2 { font-size: clamp(24px, 5vw, 42px); }
 .panel p { color: #cbd5e1; line-height: 1.6; }
+.title-intro { margin: 0 0 18px; }
+.guide {
+  padding: 14px;
+  border: 1px solid rgba(148, 163, 184, .2);
+  border-radius: 14px;
+  text-align: left;
+  background: rgba(8, 15, 29, .45);
+}
+.guide h2 { margin: 0 0 10px; color: #fde68a; font-size: 16px; }
+.guide-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.guide-item {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-height: 76px;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(30, 41, 59, .65);
+}
+.guide-item strong { color: #bae6fd; font-size: 13px; }
+.guide-item span { color: #cbd5e1; font-size: 12px; line-height: 1.45; }
+.guide-item.ember-note { border: 1px solid rgba(251, 191, 36, .18); }
+.guide-item.ember-note strong { color: #fbbf24; }
 .title-emblem {
   display: block;
   width: clamp(110px, 24vw, 170px);
@@ -162,7 +185,14 @@ button:hover { background: #334155; border-color: #93c5fd; }
   .hud-group { gap: 5px; }
   .hud-pill { padding: 7px 9px; font-size: 12px; }
   .weapon-hud { top: 52px; left: 8px; font-size: 11px; }
+  .title-panel::before,
+  .title-panel::after { display: none; }
   .cards { grid-template-columns: 1fr; }
+  .guide-grid { grid-template-columns: 1fr; }
+  .guide-item { min-height: 0; }
+  .title-emblem { width: 90px; margin: -16px auto 4px; }
+  .title-panel { padding: 18px; }
+  .title-panel h1 { font-size: 32px; }
   .upgrade-card { min-height: 100px; }
   .panel { max-height: calc(100% - 24px); overflow: auto; }
   .main-actions { flex-direction: column; }

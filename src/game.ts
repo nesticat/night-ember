@@ -8,6 +8,9 @@ export interface Stats {
 export type StatUpgradeId = 'damage' | 'fireRate' | 'speed' | 'firePower';
 export type UpgradeId = StatUpgradeId | 'lightning' | 'laser' | 'explosion' | 'chain' | 'blastRadius';
 export type WeaponLevels = Pick<Record<UpgradeId, number>, 'lightning' | 'laser' | 'explosion'>;
+export type StatUpgradeLevels = Record<StatUpgradeId, number>;
+
+export const WAVE_DURATION = 10;
 
 export interface Upgrade {
   id: UpgradeId;

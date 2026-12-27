@@ -65,6 +65,27 @@ button:hover { background: #334155; border-color: #93c5fd; }
   pointer-events: none;
   backdrop-filter: blur(8px);
 }
+.skill-panel {
+  position: absolute;
+  top: 56px;
+  right: 14px;
+  width: 190px;
+  max-height: min(42vh, 360px);
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid rgba(148, 163, 184, .26);
+  border-radius: 12px;
+  color: #e2e8f0;
+  background: rgba(8, 15, 29, .78);
+  box-shadow: 0 8px 24px rgba(0,0,0,.24);
+  font-size: 12px;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+}
+.skill-panel > strong { display: block; margin-bottom: 6px; color: #fde68a; font-size: 13px; }
+.skill-panel ul { display: grid; gap: 4px; padding: 0; margin: 0; list-style: none; }
+.skill-panel li { display: flex; justify-content: space-between; gap: 8px; }
+.skill-panel li b { flex: 0 0 auto; color: #67e8f9; font-variant-numeric: tabular-nums; }
 
 .overlay {
   position: absolute;
@@ -185,6 +206,8 @@ button:hover { background: #334155; border-color: #93c5fd; }
   .hud-group { gap: 5px; }
   .hud-pill { padding: 7px 9px; font-size: 12px; }
   .weapon-hud { top: 52px; left: 8px; font-size: 11px; }
+  .skill-panel { top: 52px; right: 8px; width: min(160px, 44vw); padding: 8px 9px; font-size: 10px; }
+  .skill-panel > strong { font-size: 11px; }
   .title-panel::before,
   .title-panel::after { display: none; }
   .cards { grid-template-columns: 1fr; }

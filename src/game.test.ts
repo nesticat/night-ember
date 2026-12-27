@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clamp, getBasicShotCooldown, getUpgradeOptions, applyUpgrade, type WeaponLevels } from './game';
+import { clamp, getBasicShotCooldown, getUpgradeOptions, WAVE_DURATION, applyUpgrade, type WeaponLevels } from './game';
 
 describe('game helpers', () => {
   it('clamps values to bounds', () => {
@@ -10,6 +10,10 @@ describe('game helpers', () => {
   it('fires the basic weapon twice as fast without removing fire-rate upgrades', () => {
     expect(getBasicShotCooldown(1.1)).toBe(0.55);
     expect(getBasicShotCooldown(1.1 * 0.82)).toBeCloseTo(0.451);
+  });
+
+  it('keeps every wave at ten seconds', () => {
+    expect(WAVE_DURATION).toBe(10);
   });
 
   it('returns three upgrade options', () => {

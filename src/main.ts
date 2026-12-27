@@ -1,5 +1,5 @@
 import './style.css';
-import { applyUpgrade, clamp, getBasicShotCooldown, getUpgradeOptions, type Stats, type UpgradeId, type WeaponLevels } from './game';
+import { applyUpgrade, clamp, getBasicShotCooldown, getUpgradeOptions, WAVE_DURATION, type Stats, type StatUpgradeLevels, type UpgradeId, type WeaponLevels } from './game';
 
 type Point = { x: number; y: number };
 type Enemy = Point & { radius: number; health: number; speed: number; seed: number };
@@ -25,6 +25,10 @@ app.innerHTML = `
       <div class="hud-pill" id="timer">00:30</div>
     </div>
     <div class="weapon-hud" id="weapons">기본 무기 · 불씨 탄환</div>
+    <aside class="skill-panel" aria-label="보유 기술">
+      <strong>보유 기술</strong>
+      <ul id="skill-list"></ul>
+    </aside>
     <div class="joystick" aria-label="터치 이동 조이스틱"></div>
   </main>
 `;
@@ -36,6 +40,7 @@ const waveElement = document.querySelector<HTMLElement>('#wave')!;
 const timerElement = document.querySelector<HTMLElement>('#timer')!;
 const scoreElement = document.querySelector<HTMLElement>('#score')!;
 const weaponsElement = document.querySelector<HTMLElement>('#weapons')!;
+const skillListElement = document.querySelector<HTMLUListElement>('#skill-list')!;
 const joystick = document.querySelector<HTMLElement>('.joystick')!;
 
 let width = 0;
@@ -45,7 +50,7 @@ let lastTime = performance.now();
 let running = false;
 let paused = false;
 let wave = 1;
-let waveTime = 30;
+let waveTime = WAVE_DURATION;
 let shrineHealth = 100;
 let score = 0;
 let spawnClock = 0;
@@ -60,9 +65,11 @@ const keys = new Set<string>();
 const touchMove: Point = { x: 0, y: 0 };
 const player = { x: 0, y: 0, radius: 16 * WORLD_SCALE };
 const stats: Stats = { damage: 1, fireRate: 1.1, speed: 175, firePower: 1 };
+const statUpgradeLevels: StatUpgradeLevels = { damage: 0, fireRate: 0, speed: 0, firePower: 0 };
 const weaponLevels: WeaponLevels = { lightning: 0, laser: 0, explosion: 0 };
 let chainLevel = 0;
 let blastRadiusLevel = 0;
+let lastSkillMarkup = '';
 let enemies: Enemy[] = [];
 let shots: Shot[] = [];
 let particles: Particle[] = [];
@@ -134,7 +141,7 @@ function showTitle() {
           </div>
           <div class="guide-item">
             <strong>웨이브 강화</strong>
-            <span>웨이브를 버티면 3가지 강화 중 하나를 고릅니다. 연쇄 번개·관통 레이저·폭탄도 해금할 수 있습니다.</span>
+            <span>10초 웨이브를 버티면 3가지 강화 중 하나를 고릅니다. 연쇄 번개·관통 레이저·폭탄도 해금할 수 있습니다.</span>
           </div>
           <div class="guide-item ember-note">
             <strong>잔불이란?</strong>
@@ -154,6 +161,7 @@ function showTitle() {
 
 function startGame(loadSave: boolean) {
   Object.assign(stats, { damage: 1, fireRate: 1.1, speed: 175, firePower: 1 });
+  Object.assign(statUpgradeLevels, { damage: 0, fireRate: 0, speed: 0, firePower: 0 });
   Object.assign(weaponLevels, { lightning: 0, laser: 0, explosion: 0 });
   chainLevel = 0;
   blastRadiusLevel = 0;
@@ -166,6 +174,11 @@ function startGame(loadSave: boolean) {
       if (save.stats && typeof save.stats === 'object') {
         for (const key of ['damage', 'fireRate', 'speed', 'firePower'] as const) {
           if (Number.isFinite(save.stats[key]) && save.stats[key] > 0) stats[key] = save.stats[key];
+        }
+        if (save.statUpgradeLevels && typeof save.statUpgradeLevels === 'object') {
+          for (const key of ['damage', 'fireRate', 'speed', 'firePower'] as const) {
+            if (Number.isFinite(save.statUpgradeLevels[key])) statUpgradeLevels[key] = Math.max(0, save.statUpgradeLevels[key]);
+          }
         }
       }
       if (save.weaponLevels && typeof save.weaponLevels === 'object') {
@@ -185,7 +198,7 @@ function startGame(loadSave: boolean) {
     score = 0;
     shrineHealth = 100;
   }
-  waveTime = 30;
+  waveTime = WAVE_DURATION;
   enemies = [];
   shots = [];
   particles = [];
@@ -205,6 +218,7 @@ function saveGame() {
     score,
     shrineHealth,
     stats,
+    statUpgradeLevels,
     weaponLevels,
     chainLevel,
     blastRadiusLevel,
@@ -395,9 +409,10 @@ function showUpgrade() {
         blastRadiusLevel += 1;
       } else {
         Object.assign(stats, applyUpgrade(stats, id));
+        statUpgradeLevels[id] += 1;
       }
       wave += 1;
-      waveTime = Math.max(18, 32 - wave);
+      waveTime = WAVE_DURATION;
       enemies = [];
       shots = [];
       overlay.remove();
@@ -437,6 +452,22 @@ function updateHud() {
     weaponLevels.explosion > 0 ? `폭탄 ${weaponLevels.explosion}` : '',
   ].filter(Boolean);
   weaponsElement.textContent = activeWeapons.join('  ·  ');
+
+  const skills: Array<[string, number]> = [['불씨 탄환', 1]];
+  if (weaponLevels.lightning > 0) skills.push(['연쇄 번개', weaponLevels.lightning]);
+  if (weaponLevels.laser > 0) skills.push(['관통 레이저', weaponLevels.laser]);
+  if (weaponLevels.explosion > 0) skills.push(['잿불 폭탄', weaponLevels.explosion]);
+  if (chainLevel > 0) skills.push(['번개 도약', chainLevel]);
+  if (blastRadiusLevel > 0) skills.push(['폭발 범위', blastRadiusLevel]);
+  if (statUpgradeLevels.damage > 0) skills.push(['공격력 강화', statUpgradeLevels.damage]);
+  if (statUpgradeLevels.fireRate > 0) skills.push(['연사 강화', statUpgradeLevels.fireRate]);
+  if (statUpgradeLevels.speed > 0) skills.push(['이동 강화', statUpgradeLevels.speed]);
+  if (statUpgradeLevels.firePower > 0) skills.push(['불씨 강화', statUpgradeLevels.firePower]);
+  const skillMarkup = skills.map(([name, level]) => `<li><span>${name}</span><b>Lv.${level}</b></li>`).join('');
+  if (skillMarkup !== lastSkillMarkup) {
+    skillListElement.innerHTML = skillMarkup;
+    lastSkillMarkup = skillMarkup;
+  }
 }
 
 function update(dt: number) {

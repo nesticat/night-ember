@@ -51,6 +51,20 @@ button:hover { background: #334155; border-color: #93c5fd; }
   backdrop-filter: blur(8px);
   box-shadow: 0 8px 24px rgba(0,0,0,.22);
 }
+.weapon-hud {
+  position: absolute;
+  top: 62px;
+  left: 14px;
+  padding: 7px 12px;
+  border: 1px solid rgba(103, 232, 249, .24);
+  border-radius: 999px;
+  color: #bae6fd;
+  background: rgba(8, 15, 29, .72);
+  font-size: 13px;
+  letter-spacing: .03em;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+}
 
 .overlay {
   position: absolute;
@@ -144,6 +158,10 @@ button:hover { background: #334155; border-color: #93c5fd; }
 
 @media (pointer: coarse) { .joystick { display: block; } }
 @media (max-width: 620px) {
+  .hud { inset: 8px 8px auto; }
+  .hud-group { gap: 5px; }
+  .hud-pill { padding: 7px 9px; font-size: 12px; }
+  .weapon-hud { top: 52px; left: 8px; font-size: 11px; }
   .cards { grid-template-columns: 1fr; }
   .upgrade-card { min-height: 100px; }
   .panel { max-height: calc(100% - 24px); overflow: auto; }

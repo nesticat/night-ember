@@ -109,6 +109,37 @@ button:hover { background: #334155; border-color: #93c5fd; }
 .panel h2 { font-size: clamp(24px, 5vw, 42px); }
 .panel p { color: #cbd5e1; line-height: 1.6; }
 .title-intro { margin: 0 0 18px; }
+.starter-picker { margin: 0 0 14px; text-align: left; }
+.starter-picker h2 { margin: 0 0 8px; color: #fde68a; font-size: 16px; }
+.starter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.starter-button {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  min-height: 78px;
+  padding: 10px;
+  border-color: rgba(148, 163, 184, .35);
+  text-align: left;
+  background: rgba(30, 41, 59, .72);
+}
+.starter-button strong { color: #e2e8f0; font-size: 12px; }
+.starter-button span { color: #94a3b8; font-size: 10px; line-height: 1.4; font-weight: 400; }
+.starter-button.selected {
+  border-color: #fbbf24;
+  background: linear-gradient(145deg, rgba(120, 83, 35, .58), rgba(30, 41, 59, .88));
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, .2), 0 8px 18px rgba(251, 191, 36, .1);
+}
+.starter-button.selected strong { color: #fde68a; }
+.technology-panel { width: min(940px, calc(100% - 32px)); max-height: 82vh; overflow: auto; }
+.technology-panel h2 { margin: 0; color: #fde68a; }
+.technology-panel > p { margin: 8px 0 16px; }
+.technology-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; text-align: left; }
+.technology-card { padding: 12px; border: 1px solid rgba(148, 163, 184, .2); border-radius: 12px; background: rgba(8, 15, 29, .45); }
+.technology-card h3 { margin: 0 0 8px; color: #bae6fd; font-size: 14px; }
+.technology-card ol { display: grid; gap: 5px; padding: 0; margin: 0; list-style: none; }
+.technology-card li { display: flex; align-items: baseline; gap: 8px; color: #cbd5e1; font-size: 11px; }
+.technology-card li b { flex: 0 0 34px; color: #fbbf24; font-variant-numeric: tabular-nums; }
 .guide {
   padding: 14px;
   border: 1px solid rgba(148, 163, 184, .2);
@@ -216,7 +247,12 @@ button:hover { background: #334155; border-color: #93c5fd; }
   .title-emblem { width: 90px; margin: -16px auto 4px; }
   .title-panel { padding: 18px; }
   .title-panel h1 { font-size: 32px; }
+  .starter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .starter-button { min-height: 66px; padding: 8px; }
+  .main-actions { flex-direction: row; flex-wrap: wrap; margin-top: 12px; }
+  .main-actions button { min-width: 0; flex: 1 1 44%; padding: 10px; }
+  .technology-panel { max-height: calc(100% - 24px); }
+  .technology-grid { grid-template-columns: 1fr; }
   .upgrade-card { min-height: 100px; }
   .panel { max-height: calc(100% - 24px); overflow: auto; }
-  .main-actions { flex-direction: column; }
 }

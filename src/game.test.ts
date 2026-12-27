@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clamp, getBasicShotCooldown, getUpgradeOptions, WAVE_DURATION, applyUpgrade, type WeaponLevels } from './game';
+import { clamp, getBasicShotCooldown, getUpgradeOptions, WAVE_DURATION, MAX_SKILL_LEVEL, applyUpgrade, type UpgradeProgress } from './game';
 
 describe('game helpers', () => {
   it('clamps values to bounds', () => {
@@ -21,13 +21,35 @@ describe('game helpers', () => {
   });
 
   it('offers distinct weapon choices and describes unlocked upgrades', () => {
-    const levels: WeaponLevels = { lightning: 1, laser: 0, explosion: 0 };
-    const options = getUpgradeOptions(4, levels);
+    const progress: UpgradeProgress = {
+      weaponLevels: { ember: 1, lightning: 1, laser: 0, explosion: 0 },
+      statUpgradeLevels: { damage: 0, fireRate: 0, speed: 0, firePower: 0 },
+      chainLevel: 0,
+      blastRadiusLevel: 0,
+    };
+    const options = getUpgradeOptions(4, progress);
     expect(new Set(options.map((option) => option.id)).size).toBe(3);
-    expect(getUpgradeOptions(1, levels).find((option) => option.id === 'lightning')?.name).toBe('연쇄 번개 강화');
-    expect(getUpgradeOptions(1).map((option) => option.id)).toContain('laser');
+    const lightningUpgrade = Array.from({ length: 10 }, (_, index) => getUpgradeOptions(index + 1, progress))
+      .flat()
+      .find((option) => option.id === 'lightning');
+    expect(lightningUpgrade?.name).toBe('연쇄 번개 강화');
+    expect(getUpgradeOptions(1).map((option) => option.id)).toContain('ember');
+    expect(getUpgradeOptions(1).map((option) => option.id)).toContain('lightning');
     expect(getUpgradeOptions(2).map((option) => option.id)).toContain('explosion');
+    expect(getUpgradeOptions(2).map((option) => option.id)).toContain('laser');
     expect(getUpgradeOptions(2).map((option) => option.id)).toContain('chain');
+  });
+
+  it('stops offering skills at their cap and provides a continue choice when complete', () => {
+    const progress: UpgradeProgress = {
+      weaponLevels: { ember: MAX_SKILL_LEVEL, lightning: MAX_SKILL_LEVEL, laser: MAX_SKILL_LEVEL, explosion: MAX_SKILL_LEVEL },
+      statUpgradeLevels: { damage: MAX_SKILL_LEVEL, fireRate: MAX_SKILL_LEVEL, speed: MAX_SKILL_LEVEL, firePower: MAX_SKILL_LEVEL },
+      chainLevel: MAX_SKILL_LEVEL,
+      blastRadiusLevel: MAX_SKILL_LEVEL,
+    };
+    expect(getUpgradeOptions(1, progress)).toEqual([
+      { id: 'continue', name: '모든 기술 완성', description: '모든 기술이 최대 레벨입니다. 다음 웨이브로 진행합니다.' },
+    ]);
   });
 
   it('applies selected upgrades', () => {

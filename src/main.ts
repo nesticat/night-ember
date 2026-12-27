@@ -1,5 +1,5 @@
 import './style.css';
-import { applyUpgrade, clamp, getBasicShotCooldown, getUpgradeOptions, WAVE_DURATION, type Stats, type StatUpgradeLevels, type UpgradeId, type WeaponLevels } from './game';
+import { applyUpgrade, clamp, getBasicShotCooldown, getUpgradeOptions, MAX_SKILL_LEVEL, WAVE_DURATION, type Stats, type StatUpgradeLevels, type UpgradeId, type WeaponId, type WeaponLevels } from './game';
 
 type Point = { x: number; y: number };
 type Enemy = Point & { radius: number; health: number; speed: number; seed: number };
@@ -10,6 +10,26 @@ type CombatEffect =
   | { kind: 'lightning'; points: Point[]; life: number; maxLife: number }
   | { kind: 'laser'; from: Point; to: Point; life: number; maxLife: number }
   | { kind: 'explosion'; x: number; y: number; radius: number; life: number; maxLife: number };
+
+const STARTER_WEAPONS: Array<{ id: WeaponId; name: string; description: string }> = [
+  { id: 'ember', name: '불씨 탄환', description: '빠른 자동 조준 단일 공격' },
+  { id: 'lightning', name: '연쇄 번개', description: '적을 타고 번지는 공격' },
+  { id: 'laser', name: '관통 레이저', description: '일직선의 적을 꿰뚫는 광선' },
+  { id: 'explosion', name: '잿불 폭탄', description: '주변 적에게 폭발 피해' },
+];
+
+const TECH_TREE: Array<{ name: string; stages: string[] }> = [
+  { name: '불씨 탄환', stages: ['자동 조준 탄환 해금', '탄환 피해 +15%', '탄환 피해 +15%', '탄환 피해 +15%', '탄환 피해 +15%'] },
+  { name: '연쇄 번개', stages: ['번개 공격 해금 · 최대 3명 타격', '피해 +22% · 연쇄 +1명', '피해 +22% · 연쇄 +1명', '피해 +22% · 연쇄 +1명', '피해 +22% · 연쇄 +1명'] },
+  { name: '관통 레이저', stages: ['관통 광선 해금', '피해 +25% · 사거리 +45.5px', '피해 +25% · 사거리 +45.5px', '피해 +25% · 사거리 +45.5px', '피해 +25% · 사거리 +45.5px'] },
+  { name: '잿불 폭탄', stages: ['광역 폭발 해금', '피해 +24% · 반경 +7px', '피해 +24% · 반경 +7px', '피해 +24% · 반경 +7px', '피해 +24% · 반경 +7px'] },
+  { name: '달궈진 불꽃', stages: ['공격 피해 ×1.25', '공격 피해 ×1.25', '공격 피해 ×1.25', '공격 피해 ×1.25', '공격 피해 ×1.25'] },
+  { name: '빠른 손짓', stages: ['공격 간격 ×0.82', '공격 간격 ×0.82', '공격 간격 ×0.82', '공격 간격 ×0.82', '공격 간격 ×0.82'] },
+  { name: '바람의 자취', stages: ['이동 속도 +18', '이동 속도 +18', '이동 속도 +18', '이동 속도 +18', '이동 속도 +18'] },
+  { name: '확산 불씨', stages: ['발사체 크기 강화', '발사체 크기 강화', '발사체 크기 강화', '발사체 크기 강화', '발사체 크기 강화'] },
+  { name: '폭풍의 도약', stages: ['번개 연쇄 타격 +1명', '번개 연쇄 타격 +1명', '번개 연쇄 타격 +1명', '번개 연쇄 타격 +1명', '번개 연쇄 타격 +1명'] },
+  { name: '불씨 확산', stages: ['폭발 반경 +10.5', '폭발 반경 +10.5', '폭발 반경 +10.5', '폭발 반경 +10.5', '폭발 반경 +10.5'] },
+];
 
 const WORLD_SCALE = 0.7;
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -66,10 +86,11 @@ const touchMove: Point = { x: 0, y: 0 };
 const player = { x: 0, y: 0, radius: 16 * WORLD_SCALE };
 const stats: Stats = { damage: 1, fireRate: 1.1, speed: 175, firePower: 1 };
 const statUpgradeLevels: StatUpgradeLevels = { damage: 0, fireRate: 0, speed: 0, firePower: 0 };
-const weaponLevels: WeaponLevels = { lightning: 0, laser: 0, explosion: 0 };
+const weaponLevels: WeaponLevels = { ember: 0, lightning: 0, laser: 0, explosion: 0 };
 let chainLevel = 0;
 let blastRadiusLevel = 0;
 let lastSkillMarkup = '';
+let selectedStartingWeapon: WeaponId = 'ember';
 let enemies: Enemy[] = [];
 let shots: Shot[] = [];
 let particles: Particle[] = [];
@@ -128,6 +149,22 @@ function showTitle() {
       <img class="title-emblem" src="./night-ember-emblem.svg" alt="불빛의 심장 휘장">
       <h1>불빛의 심장</h1>
       <p class="title-intro">몰려오는 괴물을 처치하고 중앙의 불꽃을 지키세요.</p>
+      <section class="starter-picker" aria-labelledby="starter-title">
+        <h2 id="starter-title">시작 무기 선택</h2>
+        <div class="starter-grid">
+          ${STARTER_WEAPONS.map((weapon) => `
+            <button class="starter-button${selectedStartingWeapon === weapon.id ? ' selected' : ''}" data-starter="${weapon.id}" aria-pressed="${selectedStartingWeapon === weapon.id}">
+              <strong>${weapon.name}</strong>
+              <span>${weapon.description}</span>
+            </button>
+          `).join('')}
+        </div>
+      </section>
+      <div class="main-actions">
+        <button id="start">이 무기로 시작</button>
+        ${saved ? '<button id="continue">이어하기</button>' : ''}
+        <button id="tech-tree">기술 단계도</button>
+      </div>
       <section class="guide" aria-labelledby="guide-title">
         <h2 id="guide-title">처음이라면</h2>
         <div class="guide-grid">
@@ -137,7 +174,7 @@ function showTitle() {
           </div>
           <div class="guide-item">
             <strong>자동 전투</strong>
-            <span>기본 탄환이 가장 가까운 적을 자동으로 공격합니다. 적을 처치하면 잔불이 늘어납니다.</span>
+            <span>선택한 시작 무기가 자동 공격합니다. 적을 처치하면 잔불이 늘어납니다.</span>
           </div>
           <div class="guide-item">
             <strong>웨이브 강화</strong>
@@ -149,20 +186,49 @@ function showTitle() {
           </div>
         </div>
       </section>
-      <div class="main-actions">
-        <button id="start">새 불꽃 시작</button>
-        ${saved ? '<button id="continue">이어하기</button>' : ''}
-      </div>
     </section>
   `);
-  overlay.querySelector('#start')?.addEventListener('click', () => startGame(false));
+  for (const button of overlay.querySelectorAll<HTMLButtonElement>('[data-starter]')) {
+    button.addEventListener('click', () => {
+      const weapon = button.dataset.starter as WeaponId;
+      selectedStartingWeapon = weapon;
+      for (const option of overlay.querySelectorAll<HTMLButtonElement>('[data-starter]')) {
+        const selected = option === button;
+        option.classList.toggle('selected', selected);
+        option.setAttribute('aria-pressed', String(selected));
+      }
+    });
+  }
+  overlay.querySelector('#start')?.addEventListener('click', () => startGame(false, selectedStartingWeapon));
   overlay.querySelector('#continue')?.addEventListener('click', () => startGame(true));
+  overlay.querySelector('#tech-tree')?.addEventListener('click', showTechnologyMap);
 }
 
-function startGame(loadSave: boolean) {
+function showTechnologyMap() {
+  const overlay = showOverlay(`
+    <section class="panel technology-panel">
+      <h2>기술 단계도</h2>
+      <p>각 기술은 최대 Lv.${MAX_SKILL_LEVEL}까지 강화할 수 있습니다. 시작 무기는 선택한 기술 Lv.1로 출발합니다.</p>
+      <div class="technology-grid">
+        ${TECH_TREE.map((technology) => `
+          <article class="technology-card">
+            <h3>${technology.name}</h3>
+            <ol>
+              ${technology.stages.map((stage, index) => `<li><b>Lv.${index + 1}</b><span>${stage}</span></li>`).join('')}
+            </ol>
+          </article>
+        `).join('')}
+      </div>
+      <div class="main-actions"><button id="back-to-title">돌아가기</button></div>
+    </section>
+  `);
+  overlay.querySelector('#back-to-title')?.addEventListener('click', showTitle);
+}
+
+function startGame(loadSave: boolean, startingWeapon = selectedStartingWeapon) {
   Object.assign(stats, { damage: 1, fireRate: 1.1, speed: 175, firePower: 1 });
   Object.assign(statUpgradeLevels, { damage: 0, fireRate: 0, speed: 0, firePower: 0 });
-  Object.assign(weaponLevels, { lightning: 0, laser: 0, explosion: 0 });
+  Object.assign(weaponLevels, { ember: 0, lightning: 0, laser: 0, explosion: 0 });
   chainLevel = 0;
   blastRadiusLevel = 0;
   if (loadSave) {
@@ -171,6 +237,8 @@ function startGame(loadSave: boolean) {
       wave = Math.max(1, Number(save.wave) || 1);
       score = Number(save.score) || 0;
       shrineHealth = Number(save.shrineHealth) || 100;
+      const savedWeapon = STARTER_WEAPONS.find((weapon) => weapon.id === save.startingWeapon);
+      selectedStartingWeapon = savedWeapon?.id ?? 'ember';
       if (save.stats && typeof save.stats === 'object') {
         for (const key of ['damage', 'fireRate', 'speed', 'firePower'] as const) {
           if (Number.isFinite(save.stats[key]) && save.stats[key] > 0) stats[key] = save.stats[key];
@@ -182,9 +250,12 @@ function startGame(loadSave: boolean) {
         }
       }
       if (save.weaponLevels && typeof save.weaponLevels === 'object') {
-        for (const key of ['lightning', 'laser', 'explosion'] as const) {
+        for (const key of ['ember', 'lightning', 'laser', 'explosion'] as const) {
           if (Number.isFinite(save.weaponLevels[key])) weaponLevels[key] = Math.max(0, save.weaponLevels[key]);
         }
+        if (!Number.isFinite(save.weaponLevels.ember)) weaponLevels.ember = 1;
+      } else {
+        weaponLevels.ember = 1;
       }
       chainLevel = Number.isFinite(save.chainLevel) ? Math.max(0, save.chainLevel) : 0;
       blastRadiusLevel = Number.isFinite(save.blastRadiusLevel) ? Math.max(0, save.blastRadiusLevel) : 0;
@@ -197,6 +268,8 @@ function startGame(loadSave: boolean) {
     wave = 1;
     score = 0;
     shrineHealth = 100;
+    selectedStartingWeapon = startingWeapon;
+    weaponLevels[selectedStartingWeapon] = 1;
   }
   waveTime = WAVE_DURATION;
   enemies = [];
@@ -217,6 +290,7 @@ function saveGame() {
     wave,
     score,
     shrineHealth,
+    startingWeapon: selectedStartingWeapon,
     stats,
     statUpgradeLevels,
     weaponLevels,
@@ -265,8 +339,8 @@ function shoot() {
     y: player.y,
     vx: dx / length * 330,
     vy: dy / length * 330,
-    radius: (4 + stats.firePower * 2) * WORLD_SCALE,
-    damage: stats.damage * 10,
+    radius: (4 + stats.firePower * 2 + (weaponLevels.ember - 1) * 0.45) * WORLD_SCALE,
+    damage: stats.damage * 10 * (1 + (weaponLevels.ember - 1) * 0.15),
     life: 1.8,
     kind: 'ember',
     targetX: target.x,
@@ -383,7 +457,7 @@ function explode(x: number, y: number, damage: number) {
 
 function showUpgrade() {
   paused = true;
-  const options = getUpgradeOptions(wave, weaponLevels);
+  const options = getUpgradeOptions(wave, { weaponLevels, statUpgradeLevels, chainLevel, blastRadiusLevel });
   const overlay = showOverlay(`
     <section class="panel">
       <h2>불꽃을 강화하세요</h2>
@@ -401,17 +475,18 @@ function showUpgrade() {
   for (const button of overlay.querySelectorAll<HTMLButtonElement>('[data-upgrade]')) {
     button.addEventListener('click', () => {
       const id = button.dataset.upgrade as UpgradeId;
-      if (id === 'lightning' || id === 'laser' || id === 'explosion') {
-        weaponLevels[id] += 1;
+      if (id === 'ember' || id === 'lightning' || id === 'laser' || id === 'explosion') {
+        weaponLevels[id] = Math.min(MAX_SKILL_LEVEL, weaponLevels[id] + 1);
       } else if (id === 'chain') {
-        chainLevel = Math.min(5, chainLevel + 1);
+        chainLevel = Math.min(MAX_SKILL_LEVEL, chainLevel + 1);
       } else if (id === 'blastRadius') {
-        blastRadiusLevel += 1;
+        blastRadiusLevel = Math.min(MAX_SKILL_LEVEL, blastRadiusLevel + 1);
+      } else if (id === 'continue') {
+        wave += 1;
       } else {
         Object.assign(stats, applyUpgrade(stats, id));
-        statUpgradeLevels[id] += 1;
+        statUpgradeLevels[id] = Math.min(MAX_SKILL_LEVEL, statUpgradeLevels[id] + 1);
       }
-      wave += 1;
       waveTime = WAVE_DURATION;
       enemies = [];
       shots = [];
@@ -446,14 +521,15 @@ function updateHud() {
   timerElement.textContent = `00:${Math.ceil(waveTime).toString().padStart(2, '0')}`;
   scoreElement.textContent = `잔불 ${score}`;
   const activeWeapons = [
-    '불씨 탄환',
+    weaponLevels.ember > 0 ? `불씨 탄환 ${weaponLevels.ember}` : '',
     weaponLevels.lightning > 0 ? `연쇄 번개 ${weaponLevels.lightning}` : '',
     weaponLevels.laser > 0 ? `레이저 ${weaponLevels.laser}` : '',
     weaponLevels.explosion > 0 ? `폭탄 ${weaponLevels.explosion}` : '',
   ].filter(Boolean);
   weaponsElement.textContent = activeWeapons.join('  ·  ');
 
-  const skills: Array<[string, number]> = [['불씨 탄환', 1]];
+  const skills: Array<[string, number]> = [];
+  if (weaponLevels.ember > 0) skills.push(['불씨 탄환', weaponLevels.ember]);
   if (weaponLevels.lightning > 0) skills.push(['연쇄 번개', weaponLevels.lightning]);
   if (weaponLevels.laser > 0) skills.push(['관통 레이저', weaponLevels.laser]);
   if (weaponLevels.explosion > 0) skills.push(['잿불 폭탄', weaponLevels.explosion]);
@@ -495,7 +571,7 @@ function update(dt: number) {
     player.y = clamp(player.y + dy / length * stats.speed * dt, 20, height - 20);
   }
 
-  if (shotClock <= 0) {
+  if (weaponLevels.ember > 0 && shotClock <= 0) {
     shoot();
     shotClock = getBasicShotCooldown(stats.fireRate);
   }

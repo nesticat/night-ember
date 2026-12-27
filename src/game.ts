@@ -6,11 +6,20 @@ export interface Stats {
 }
 
 export type StatUpgradeId = 'damage' | 'fireRate' | 'speed' | 'firePower';
-export type UpgradeId = StatUpgradeId | 'lightning' | 'laser' | 'explosion' | 'chain' | 'blastRadius';
-export type WeaponLevels = Pick<Record<UpgradeId, number>, 'lightning' | 'laser' | 'explosion'>;
+export type WeaponId = 'ember' | 'lightning' | 'laser' | 'explosion';
+export type UpgradeId = StatUpgradeId | WeaponId | 'chain' | 'blastRadius' | 'continue';
+export type WeaponLevels = Record<WeaponId, number>;
 export type StatUpgradeLevels = Record<StatUpgradeId, number>;
 
 export const WAVE_DURATION = 10;
+export const MAX_SKILL_LEVEL = 5;
+
+export interface UpgradeProgress {
+  weaponLevels: WeaponLevels;
+  statUpgradeLevels: StatUpgradeLevels;
+  chainLevel: number;
+  blastRadiusLevel: number;
+}
 
 export interface Upgrade {
   id: UpgradeId;
@@ -26,20 +35,40 @@ export function getBasicShotCooldown(fireRate: number): number {
   return fireRate / 2;
 }
 
-export function getUpgradeOptions(wave: number, levels: WeaponLevels = { lightning: 0, laser: 0, explosion: 0 }): Upgrade[] {
+export function getUpgradeOptions(wave: number, progress: UpgradeProgress = {
+  weaponLevels: { ember: 0, lightning: 0, laser: 0, explosion: 0 },
+  statUpgradeLevels: { damage: 0, fireRate: 0, speed: 0, firePower: 0 },
+  chainLevel: 0,
+  blastRadiusLevel: 0,
+}): Upgrade[] {
   const options: Upgrade[] = [
     { id: 'damage', name: '달궈진 불꽃', description: '공격 피해가 25% 증가합니다.' },
     { id: 'fireRate', name: '빠른 손짓', description: '공격 속도가 18% 증가합니다.' },
     { id: 'speed', name: '바람의 자취', description: '이동 속도가 18 증가합니다.' },
-    { id: 'firePower', name: '확산 불씨', description: '발사체 크기와 위력이 증가합니다.' },
-    { id: 'lightning', name: levels.lightning ? '연쇄 번개 강화' : '폭풍의 사슬', description: levels.lightning ? '번개 피해와 연쇄 범위가 증가합니다.' : '적을 타격하고 가까운 적에게 최대 4회 번집니다.' },
-    { id: 'laser', name: levels.laser ? '심판 광선 강화' : '새벽의 광선', description: levels.laser ? '레이저 피해와 사거리가 증가합니다.' : '가장 가까운 적을 관통하는 레이저를 발사합니다.' },
-    { id: 'explosion', name: levels.explosion ? '잿불 폭발 강화' : '잿불 폭탄', description: levels.explosion ? '폭발 피해와 범위가 증가합니다.' : '폭탄을 던져 주변 적에게 광역 피해를 줍니다.' },
+    { id: 'firePower', name: '확산 불씨', description: '발사체 크기가 증가합니다.' },
+    { id: 'ember', name: progress.weaponLevels.ember ? '불씨 탄환 강화' : '불씨 탄환', description: progress.weaponLevels.ember ? '탄환 피해가 레벨당 15% 증가합니다.' : '자동 조준하는 기본 탄환을 해금합니다.' },
+    { id: 'lightning', name: progress.weaponLevels.lightning ? '연쇄 번개 강화' : '폭풍의 사슬', description: progress.weaponLevels.lightning ? '번개 피해와 연쇄 타격 수가 증가합니다.' : '적을 타격하고 가까운 적에게 번집니다.' },
+    { id: 'laser', name: progress.weaponLevels.laser ? '심판 광선 강화' : '새벽의 광선', description: progress.weaponLevels.laser ? '레이저 피해와 사거리가 증가합니다.' : '일직선의 적을 관통하는 레이저를 해금합니다.' },
+    { id: 'explosion', name: progress.weaponLevels.explosion ? '잿불 폭발 강화' : '잿불 폭탄', description: progress.weaponLevels.explosion ? '폭발 피해와 범위가 증가합니다.' : '주변 적에게 피해를 주는 폭탄을 해금합니다.' },
     { id: 'chain', name: '폭풍의 도약', description: '번개가 한 번 더 연쇄됩니다.' },
-    { id: 'blastRadius', name: '불씨 확산', description: '폭발 범위가 20% 넓어집니다.' },
+    { id: 'blastRadius', name: '불씨 확산', description: '폭발 반경이 10.5만큼 증가합니다.' },
   ];
-  const offset = (wave * 3) % options.length;
-  return [options[offset], options[(offset + 1) % options.length], options[(offset + 2) % options.length]];
+  const available = options.filter((option) => {
+    if (option.id === 'ember' || option.id === 'lightning' || option.id === 'laser' || option.id === 'explosion') {
+      return progress.weaponLevels[option.id] < MAX_SKILL_LEVEL;
+    }
+    if (option.id === 'damage' || option.id === 'fireRate' || option.id === 'speed' || option.id === 'firePower') {
+      return progress.statUpgradeLevels[option.id] < MAX_SKILL_LEVEL;
+    }
+    if (option.id === 'chain') return progress.chainLevel < MAX_SKILL_LEVEL;
+    return progress.blastRadiusLevel < MAX_SKILL_LEVEL;
+  });
+  if (available.length === 0) {
+    return [{ id: 'continue', name: '모든 기술 완성', description: '모든 기술이 최대 레벨입니다. 다음 웨이브로 진행합니다.' }];
+  }
+  if (available.length <= 3) return available;
+  const offset = (wave * 3) % available.length;
+  return [available[offset], available[(offset + 1) % available.length], available[(offset + 2) % available.length]];
 }
 
 export function applyUpgrade(stats: Stats, id: StatUpgradeId): Stats {

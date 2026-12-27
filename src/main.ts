@@ -4,6 +4,8 @@ import { applyUpgrade, clamp, getUpgradeOptions, type Stats, type UpgradeId } fr
 type Point = { x: number; y: number };
 type Enemy = Point & { radius: number; health: number; speed: number; seed: number };
 type Shot = Point & { vx: number; vy: number; radius: number; damage: number; life: number };
+type Particle = Point & { vx: number; vy: number; life: number; size: number; color: string };
+type Ruin = Point & { size: number; rotation: number; kind: number };
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `
@@ -13,6 +15,7 @@ app.innerHTML = `
       <div class="hud-group">
         <div class="hud-pill" id="health">진지 100</div>
         <div class="hud-pill" id="wave">웨이브 1</div>
+        <div class="hud-pill" id="score">잔불 0</div>
       </div>
       <div class="hud-pill" id="timer">00:30</div>
     </div>
@@ -25,6 +28,7 @@ const ctx = canvas.getContext('2d')!;
 const healthElement = document.querySelector<HTMLElement>('#health')!;
 const waveElement = document.querySelector<HTMLElement>('#wave')!;
 const timerElement = document.querySelector<HTMLElement>('#timer')!;
+const scoreElement = document.querySelector<HTMLElement>('#score')!;
 const joystick = document.querySelector<HTMLElement>('.joystick')!;
 
 let width = 0;
@@ -41,12 +45,25 @@ let spawnClock = 0;
 let shotClock = 0;
 let screenShake = 0;
 let saveClock = 0;
+let ambientTime = 0;
 const keys = new Set<string>();
 const touchMove: Point = { x: 0, y: 0 };
 const player = { x: 0, y: 0, radius: 16 };
 const stats: Stats = { damage: 1, fireRate: 1.1, speed: 175, firePower: 1 };
 let enemies: Enemy[] = [];
 let shots: Shot[] = [];
+let particles: Particle[] = [];
+const ruins: Ruin[] = [];
+
+for (let i = 0; i < 38; i++) {
+  ruins.push({
+    x: 0,
+    y: 0,
+    size: 16 + Math.random() * 38,
+    rotation: Math.random() * Math.PI,
+    kind: Math.floor(Math.random() * 3),
+  });
+}
 
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -60,6 +77,16 @@ function resize() {
   if (!player.x) {
     player.x = width / 2;
     player.y = height * 0.72;
+  }
+  generateRuinPositions();
+}
+
+function generateRuinPositions() {
+  for (let i = 0; i < ruins.length; i++) {
+    const column = i % 7;
+    const row = Math.floor(i / 7);
+    ruins[i].x = ((column + 0.5) / 7) * width + Math.sin(i * 7.4) * 26;
+    ruins[i].y = ((row + 0.5) / 6) * height + Math.cos(i * 4.1) * 20;
   }
 }
 
@@ -76,7 +103,8 @@ function showOverlay(html: string) {
 function showTitle() {
   const saved = localStorage.getItem('night-ember-save');
   const overlay = showOverlay(`
-    <section class="panel">
+    <section class="panel title-panel">
+      <img class="title-emblem" src="./night-ember-emblem.svg" alt="불빛의 심장 휘장">
       <h1>불빛의 심장</h1>
       <p>어둠이 몰려옵니다. 중앙의 불꽃을 지키며 가능한 한 오래 버티세요.</p>
       <p>WASD 또는 방향키로 이동합니다. 공격은 가장 가까운 적을 자동으로 조준합니다.</p>
@@ -134,6 +162,22 @@ function spawnEnemy() {
   if (side === 3) { x = -margin; y = Math.random() * height; }
   const health = 18 + wave * 5 + Math.floor(Math.random() * 8);
   enemies.push({ x, y, radius: 11 + Math.random() * 5, health, speed: 38 + wave * 3 + Math.random() * 24, seed: Math.random() * 6.28 });
+}
+
+function burst(x: number, y: number, color: string, amount: number, speed = 80) {
+  for (let i = 0; i < amount; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const velocity = speed * (0.35 + Math.random() * 0.65);
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * velocity,
+      vy: Math.sin(angle) * velocity,
+      life: 0.35 + Math.random() * 0.55,
+      size: 1.5 + Math.random() * 3.5,
+      color,
+    });
+  }
 }
 
 function shoot() {
@@ -216,10 +260,12 @@ function updateHud() {
   healthElement.textContent = `진지 ${Math.ceil(shrineHealth)}`;
   waveElement.textContent = `웨이브 ${wave}`;
   timerElement.textContent = `00:${Math.ceil(waveTime).toString().padStart(2, '0')}`;
+  scoreElement.textContent = `잔불 ${score}`;
 }
 
 function update(dt: number) {
   if (!running || paused) return;
+  ambientTime += dt;
   waveTime -= dt;
   spawnClock -= dt;
   shotClock -= dt;
@@ -276,7 +322,11 @@ function update(dt: number) {
       if (Math.hypot(dxShot, dyShot) < enemy.radius + shot.radius) {
         enemy.health -= shot.damage;
         shot.life = 0;
-        if (enemy.health <= 0) score += 1;
+        burst(shot.x, shot.y, '#fde68a', 5, 55);
+        if (enemy.health <= 0) {
+          score += 1;
+          burst(enemy.x, enemy.y, '#c084fc', 12, 95);
+        }
       }
     }
   }
@@ -289,11 +339,20 @@ function update(dt: number) {
       shrineHealth -= enemy.radius * 0.75 * dt;
       enemy.health = 0;
       screenShake = 8;
+      burst(enemy.x, enemy.y, '#fb7185', 18, 120);
     }
   }
   enemies = enemies.filter((enemy) => enemy.health > 0);
 
   if (screenShake > 0) screenShake = Math.max(0, screenShake - 30 * dt);
+  for (const particle of particles) {
+    particle.x += particle.vx * dt;
+    particle.y += particle.vy * dt;
+    particle.vx *= 1 - dt * 1.8;
+    particle.vy *= 1 - dt * 1.8;
+    particle.life -= dt;
+  }
+  particles = particles.filter((particle) => particle.life > 0);
   if (shrineHealth <= 0) {
     shrineHealth = 0;
     endGame();
@@ -310,53 +369,220 @@ function update(dt: number) {
 function draw() {
   ctx.save();
   if (screenShake > 0) ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
-  ctx.fillStyle = '#090f1b';
+  const floor = ctx.createRadialGradient(width * 0.5, height * 0.5, 40, width * 0.5, height * 0.5, Math.max(width, height) * 0.72);
+  floor.addColorStop(0, '#1b2a42');
+  floor.addColorStop(0.42, '#111827');
+  floor.addColorStop(1, '#070b14');
+  ctx.fillStyle = floor;
   ctx.fillRect(-20, -20, width + 40, height + 40);
 
-  ctx.strokeStyle = 'rgba(148,163,184,.08)';
+  ctx.strokeStyle = 'rgba(148,163,184,.055)';
   ctx.lineWidth = 1;
-  for (let x = 0; x < width; x += 64) {
+  for (let x = 0; x < width; x += 72) {
     ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
   }
-  for (let y = 0; y < height; y += 64) {
+  for (let y = 0; y < height; y += 72) {
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+  }
+
+  for (const ruin of ruins) {
+    const centerDistance = Math.hypot(ruin.x - width / 2, ruin.y - height / 2);
+    if (centerDistance < 130) continue;
+    ctx.save();
+    ctx.translate(ruin.x, ruin.y);
+    ctx.rotate(ruin.rotation);
+    ctx.globalAlpha = 0.48;
+    ctx.fillStyle = '#26344b';
+    ctx.strokeStyle = '#52627a';
+    ctx.lineWidth = 2;
+    if (ruin.kind === 0) {
+      ctx.beginPath();
+      ctx.moveTo(-ruin.size * 0.7, ruin.size * 0.35);
+      ctx.lineTo(-ruin.size * 0.45, -ruin.size * 0.45);
+      ctx.lineTo(ruin.size * 0.1, -ruin.size * 0.7);
+      ctx.lineTo(ruin.size * 0.68, -ruin.size * 0.18);
+      ctx.lineTo(ruin.size * 0.48, ruin.size * 0.55);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (ruin.kind === 1) {
+      ctx.fillRect(-ruin.size * 0.45, -ruin.size * 0.22, ruin.size * 0.9, ruin.size * 0.44);
+      ctx.strokeRect(-ruin.size * 0.45, -ruin.size * 0.22, ruin.size * 0.9, ruin.size * 0.44);
+    } else {
+      ctx.beginPath();
+      ctx.arc(0, 0, ruin.size * 0.32, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   const shrineX = width / 2;
   const shrineY = height / 2;
-  const pulse = 1 + Math.sin(performance.now() * 0.004) * 0.08;
-  const glow = ctx.createRadialGradient(shrineX, shrineY, 4, shrineX, shrineY, 70 * pulse);
-  glow.addColorStop(0, 'rgba(253,224,71,.95)');
-  glow.addColorStop(0.25, 'rgba(251,146,60,.7)');
-  glow.addColorStop(1, 'rgba(251,146,60,0)');
+  const pulse = 1 + Math.sin(ambientTime * 3.2) * 0.08;
+
+  ctx.save();
+  ctx.translate(shrineX, shrineY);
+  ctx.strokeStyle = 'rgba(251,191,36,.38)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, 0, 66 + Math.sin(ambientTime * 2) * 4, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(148,163,184,.3)';
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.arc(0, 0, 49, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  const glow = ctx.createRadialGradient(shrineX, shrineY, 4, shrineX, shrineY, 92 * pulse);
+  glow.addColorStop(0, 'rgba(255,248,180,.98)');
+  glow.addColorStop(0.13, 'rgba(253,224,71,.95)');
+  glow.addColorStop(0.38, 'rgba(251,146,60,.72)');
+  glow.addColorStop(0.75, 'rgba(194,65,12,.18)');
   ctx.fillStyle = glow;
   ctx.beginPath(); ctx.arc(shrineX, shrineY, 70 * pulse, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#fde68a';
-  ctx.beginPath(); ctx.arc(shrineX, shrineY, 18, 0, Math.PI * 2); ctx.fill();
 
-  ctx.fillStyle = '#7dd3fc';
-  ctx.beginPath(); ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#e0f2fe';
+  ctx.fillStyle = '#334155';
+  ctx.beginPath();
+  ctx.moveTo(shrineX - 38, shrineY + 22);
+  ctx.lineTo(shrineX - 27, shrineY - 15);
+  ctx.lineTo(shrineX + 27, shrineY - 15);
+  ctx.lineTo(shrineX + 38, shrineY + 22);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#94a3b8';
   ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.arc(player.x, player.y, player.radius + 4, 0, Math.PI * 2); ctx.stroke();
+  ctx.stroke();
+
+  ctx.fillStyle = '#fde68a';
+  ctx.beginPath();
+  ctx.moveTo(shrineX, shrineY - 42);
+  ctx.bezierCurveTo(shrineX + 32, shrineY - 20, shrineX + 18, shrineY + 17, shrineX, shrineY + 20);
+  ctx.bezierCurveTo(shrineX - 18, shrineY + 17, shrineX - 32, shrineY - 20, shrineX, shrineY - 42);
+  ctx.fill();
+  ctx.fillStyle = '#fff7c2';
+  ctx.beginPath();
+  ctx.moveTo(shrineX, shrineY - 27);
+  ctx.bezierCurveTo(shrineX + 14, shrineY - 11, shrineX + 7, shrineY + 10, shrineX, shrineY + 12);
+  ctx.bezierCurveTo(shrineX - 7, shrineY + 10, shrineX - 14, shrineY - 11, shrineX, shrineY - 27);
+  ctx.fill();
+
+  ctx.save();
+  ctx.translate(player.x, player.y);
+  const movementAngle = Math.atan2(
+    (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0) + touchMove.y,
+    (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) + touchMove.x,
+  );
+  ctx.rotate(Number.isFinite(movementAngle) ? movementAngle : 0);
+  ctx.fillStyle = 'rgba(56,189,248,.2)';
+  ctx.beginPath();
+  ctx.arc(0, 0, 24 + Math.sin(ambientTime * 5) * 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#18324a';
+  ctx.beginPath();
+  ctx.moveTo(-13, 14);
+  ctx.lineTo(-20, 31);
+  ctx.lineTo(20, 31);
+  ctx.lineTo(13, 14);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#dbeafe';
+  ctx.beginPath();
+  ctx.arc(0, -5, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#7dd3fc';
+  ctx.beginPath();
+  ctx.moveTo(-14, 0);
+  ctx.quadraticCurveTo(0, 10, 14, 0);
+  ctx.lineTo(11, 20);
+  ctx.quadraticCurveTo(0, 26, -11, 20);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.arc(0, -13, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#bae6fd';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(8, 3);
+  ctx.lineTo(28, -3);
+  ctx.stroke();
+  ctx.restore();
 
   for (const enemy of enemies) {
-    ctx.fillStyle = '#a855f7';
+    ctx.save();
+    ctx.translate(enemy.x, enemy.y);
+    const wobble = Math.sin(ambientTime * 4 + enemy.seed) * 3;
+    ctx.fillStyle = 'rgba(3,7,18,.42)';
     ctx.beginPath();
-    ctx.arc(enemy.x, enemy.y, enemy.radius, 0, Math.PI * 2);
+    ctx.ellipse(0, enemy.radius * 0.82, enemy.radius * 0.9, enemy.radius * 0.35, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = '#7c3aed';
+    ctx.lineWidth = Math.max(2, enemy.radius * 0.16);
+    ctx.lineCap = 'round';
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo(i * enemy.radius * 0.28, enemy.radius * 0.2);
+      ctx.quadraticCurveTo(i * enemy.radius * 0.48 + wobble, enemy.radius * 0.8, i * enemy.radius * 0.32, enemy.radius * 1.35);
+      ctx.stroke();
+    }
     ctx.fillStyle = '#4c1d95';
     ctx.beginPath();
-    ctx.arc(enemy.x - enemy.radius * 0.25, enemy.y - enemy.radius * 0.25, enemy.radius * 0.38, 0, Math.PI * 2);
+    ctx.moveTo(-enemy.radius * 0.9, enemy.radius * 0.45);
+    ctx.quadraticCurveTo(-enemy.radius, -enemy.radius * 0.45, 0, -enemy.radius);
+    ctx.quadraticCurveTo(enemy.radius, -enemy.radius * 0.45, enemy.radius * 0.9, enemy.radius * 0.45);
+    ctx.closePath();
     ctx.fill();
+    ctx.fillStyle = '#c084fc';
+    ctx.beginPath();
+    ctx.arc(-enemy.radius * 0.28, -enemy.radius * 0.28, enemy.radius * 0.1, 0, Math.PI * 2);
+    ctx.arc(enemy.radius * 0.28, -enemy.radius * 0.28, enemy.radius * 0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ede9fe';
+    ctx.beginPath();
+    ctx.arc(-enemy.radius * 0.28, -enemy.radius * 0.28, 1.5, 0, Math.PI * 2);
+    ctx.arc(enemy.radius * 0.28, -enemy.radius * 0.28, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    if (enemy.health < 18 + wave * 5) {
+      const maxHealth = 18 + wave * 5 + 7;
+      ctx.fillStyle = 'rgba(2,6,23,.78)';
+      ctx.fillRect(-enemy.radius, enemy.radius * 1.05, enemy.radius * 2, 4);
+      ctx.fillStyle = '#fb7185';
+      ctx.fillRect(-enemy.radius, enemy.radius * 1.05, enemy.radius * 2 * clamp(enemy.health / maxHealth, 0, 1), 4);
+    }
+    ctx.restore();
   }
 
-  ctx.fillStyle = '#fef08a';
   for (const shot of shots) {
+    const length = Math.hypot(shot.vx, shot.vy) || 1;
+    ctx.strokeStyle = 'rgba(254,240,138,.35)';
+    ctx.lineWidth = shot.radius;
+    ctx.beginPath();
+    ctx.moveTo(shot.x - shot.vx / length * 18, shot.y - shot.vy / length * 18);
+    ctx.lineTo(shot.x, shot.y);
+    ctx.stroke();
+    ctx.shadowBlur = 14;
+    ctx.shadowColor = '#fde047';
+    ctx.fillStyle = '#fff7b2';
     ctx.beginPath();
     ctx.arc(shot.x, shot.y, shot.radius, 0, Math.PI * 2);
     ctx.fill();
+    ctx.shadowBlur = 0;
   }
+
+  for (const particle of particles) {
+    ctx.globalAlpha = clamp(particle.life * 1.5, 0, 1);
+    ctx.fillStyle = particle.color;
+    ctx.beginPath();
+    ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = 'rgba(2,6,23,.28)';
+  ctx.fillRect(0, 0, width, 18);
   ctx.restore();
 }
 

@@ -8,6 +8,16 @@
 * { box-sizing: border-box; }
 html, body, #app { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 body { background: radial-gradient(circle at 50% 20%, #1d2941 0, #09111f 70%); }
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 20% 15%, rgba(123, 151, 201, .08), transparent 24%),
+    radial-gradient(circle at 80% 80%, rgba(97, 71, 140, .09), transparent 28%);
+  z-index: 20;
+}
 
 button {
   border: 1px solid #64748b;
@@ -38,6 +48,8 @@ button:hover { background: #334155; border-color: #93c5fd; }
   border: 1px solid rgba(148, 163, 184, .35);
   border-radius: 999px;
   background: rgba(15, 23, 42, .78);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0,0,0,.22);
 }
 
 .overlay {
@@ -58,15 +70,53 @@ button:hover { background: #334155; border-color: #93c5fd; }
   background: linear-gradient(145deg, #17233a, #0f172a);
   box-shadow: 0 24px 80px rgba(0,0,0,.45);
 }
-.panel h1 { margin: 0 0 8px; font-size: clamp(32px, 7vw, 64px); }
+.panel h1 { margin: 0 0 8px; font-size: clamp(32px, 7vw, 64px); letter-spacing: .02em; }
+.panel h2 { font-size: clamp(24px, 5vw, 42px); }
 .panel p { color: #cbd5e1; line-height: 1.6; }
+.title-emblem {
+  display: block;
+  width: clamp(110px, 24vw, 170px);
+  margin: -10px auto 8px;
+  filter: drop-shadow(0 18px 24px rgba(251, 146, 60, .18));
+}
+.title-panel { position: relative; overflow: hidden; }
+.title-panel::before,
+.title-panel::after {
+  content: "";
+  position: absolute;
+  width: 210px;
+  height: 210px;
+  border: 1px solid rgba(251, 191, 36, .10);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.title-panel::before { left: -140px; top: -140px; }
+.title-panel::after { right: -140px; bottom: -140px; }
 .main-actions { display: flex; justify-content: center; gap: 12px; margin-top: 22px; }
 .main-actions button { min-width: 140px; padding: 12px 18px; }
 
 .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
 .upgrade-card { min-height: 176px; padding: 16px; text-align: left; }
+.upgrade-card:hover {
+  transform: translateY(-3px);
+  border-color: #fbbf24;
+  box-shadow: 0 12px 30px rgba(251, 191, 36, .10);
+}
 .upgrade-card strong { display: block; color: #fbbf24; margin-bottom: 10px; font-size: 18px; }
 .upgrade-card span { color: #cbd5e1; line-height: 1.5; }
+.upgrade-card::before {
+  content: "";
+  display: block;
+  width: 42px;
+  height: 42px;
+  margin-bottom: 12px;
+  border: 2px solid #94a3b8;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 55%, #fef08a 0 15%, #fb923c 16% 30%, transparent 31%),
+    linear-gradient(135deg, #334155, #111827);
+  box-shadow: 0 8px 18px rgba(0,0,0,.32);
+}
 
 .joystick {
   position: absolute;

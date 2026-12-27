@@ -149,6 +149,8 @@ button:focus-visible { outline: 2px solid #e3bd75; outline-offset: 3px; }
 .panel h2 { color: #e2d4b5; font-size: clamp(24px, 5vw, 42px); }
 .panel p { color: #c0c1b6; line-height: 1.6; }
 .title-intro { margin: 0 0 18px; }
+.shop-wallet { margin: 6px 0 12px; color: #d7bd85 !important; font-variant-numeric: tabular-nums; }
+.shop-wallet strong { color: #f0c66f; font-size: 1.15em; }
 .starter-picker { margin: 0 0 14px; text-align: left; }
 .starter-picker h2 { margin: 0 0 8px; color: #d7bd85; font-size: 16px; }
 .starter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
@@ -189,6 +191,16 @@ button:focus-visible { outline: 2px solid #e3bd75; outline-offset: 3px; }
 .difficulty-button.selected { border-color: #d7b76e; background: linear-gradient(145deg,rgba(111,77,42,.5),rgba(25,32,29,.92)); }
 .difficulty-button.selected strong { color: #ecd39b; }
 .technology-panel { width: min(940px, calc(100% - 32px)); max-height: 82vh; overflow: auto; }
+.shop-panel { width: min(940px, calc(100% - 32px)); max-height: 82vh; overflow: auto; }
+.shop-panel h2 { margin: 0; color: #e2c784; }
+.shop-panel > .shop-wallet { margin: 6px 0 16px; }
+.shop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; text-align: left; }
+.shop-card { display: grid; align-content: start; gap: 8px; padding: 14px; border: 1px solid rgba(181,157,111,.28); border-radius: 5px; background: rgba(8,15,15,.55); }
+.shop-card h3 { margin: 0; color: #d6c49d; font: 500 16px Georgia, "Times New Roman", serif; }
+.shop-card p { margin: 0; color: #e1ca91; font-size: 13px; font-variant-numeric: tabular-nums; }
+.shop-card span { min-height: 36px; color: #b7b8ad; font-size: 11px; line-height: 1.5; }
+.shop-button { min-height: 38px; padding: 8px 10px; font-size: 12px; }
+.shop-button:disabled { opacity: .48; cursor: default; }
 .technology-panel h2 { margin: 0; color: #e2c784; }
 .technology-panel > p { margin: 8px 0 16px; }
 .technology-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; text-align: left; }
@@ -333,6 +345,8 @@ button:focus-visible { outline: 2px solid #e3bd75; outline-offset: 3px; }
   .main-actions { flex-direction: row; flex-wrap: wrap; margin-top: 12px; }
   .main-actions button { min-width: 0; flex: 1 1 44%; padding: 10px; }
   .technology-panel { max-height: calc(100% - 24px); }
+  .shop-panel { max-height: calc(100% - 24px); }
+  .shop-grid { grid-template-columns: 1fr; }
   .technology-grid { grid-template-columns: 1fr; }
   .upgrade-card { min-height: 118px; padding: 11px; }
   .panel { max-height: calc(100% - 24px); overflow: auto; }

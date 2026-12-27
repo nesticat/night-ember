@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clamp, DEFAULT_DIFFICULTY, DIFFICULTIES, getBasicShotCooldown, getEnemySpawnInterval, getLightningTargetCount, getWeaponTuning, getUpgradeOptions, UPGRADE_CHOICE_COUNT, WAVE_DURATION, MAX_SKILL_LEVEL, applyUpgrade, type UpgradeProgress, type WeaponId } from './game';
+import { BASE_SHRINE_HEALTH, clamp, DEFAULT_DIFFICULTY, DIFFICULTIES, getBasicShotCooldown, getEnemySpawnInterval, getLightningTargetCount, getMaxShrineHealth, getPermanentSkillUpgradeCost, getShrineContactDamage, getShrineHealthUpgradeCost, getWeaponTuning, getUpgradeOptions, UPGRADE_CHOICE_COUNT, WAVE_DURATION, MAX_PERMANENT_SKILL_LEVELS, MAX_SHRINE_HEALTH_UPGRADES, MAX_SKILL_LEVEL, applyUpgrade, type UpgradeProgress, type WeaponId } from './game';
 
 describe('game helpers', () => {
   it('clamps values to bounds', () => {
@@ -65,6 +65,24 @@ describe('game helpers', () => {
     expect(DIFFICULTIES.high.shrineDamage).toBeGreaterThan(DIFFICULTIES.medium.shrineDamage);
     expect(getEnemySpawnInterval(1, DEFAULT_DIFFICULTY)).toBeCloseTo((0.72 - 0.035) / 2);
     expect(getEnemySpawnInterval(1, 'high')).toBeLessThan(getEnemySpawnInterval(1, 'low'));
+  });
+
+  it('sets shrine health and permanent upgrade costs within their progression caps', () => {
+    expect(BASE_SHRINE_HEALTH).toBe(70);
+    expect(getMaxShrineHealth(0)).toBe(70);
+    expect(getMaxShrineHealth(1)).toBe(80);
+    expect(getMaxShrineHealth(MAX_SHRINE_HEALTH_UPGRADES)).toBe(150);
+    expect(getMaxShrineHealth(MAX_SHRINE_HEALTH_UPGRADES + 1)).toBe(150);
+    expect(getShrineHealthUpgradeCost(0)).toBe(20);
+    expect(getShrineHealthUpgradeCost(MAX_SHRINE_HEALTH_UPGRADES)).toBe(140);
+    expect(getPermanentSkillUpgradeCost(0)).toBe(15);
+    expect(getPermanentSkillUpgradeCost(MAX_PERMANENT_SKILL_LEVELS)).toBe(95);
+  });
+
+  it('applies shrine contact damage once per collision with difficulty scaling', () => {
+    expect(getShrineContactDamage(10, 'low')).toBe(7.5);
+    expect(getShrineContactDamage(10, 'medium')).toBeGreaterThan(7.5);
+    expect(getShrineContactDamage(10, 'high')).toBeGreaterThan(getShrineContactDamage(10, 'medium'));
   });
 
   it('offers distinct weapon choices and describes unlocked upgrades', () => {

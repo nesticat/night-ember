@@ -1,5 +1,5 @@
 import './style.css';
-import { applyUpgrade, clamp, DEFAULT_DIFFICULTY, DIFFICULTIES, getEnemySpawnInterval, getLightningTargetCount, getWeaponTuning, getUpgradeOptions, MAX_SKILL_LEVEL, UPGRADE_CHOICE_COUNT, WAVE_DURATION, type DifficultyId, type Stats, type StatUpgradeLevels, type UpgradeId, type WeaponId, type WeaponLevels } from './game';
+import { applyUpgrade, BASE_SHRINE_HEALTH, clamp, DEFAULT_DIFFICULTY, DIFFICULTIES, getEnemySpawnInterval, getLightningTargetCount, getMaxShrineHealth, getPermanentSkillUpgradeCost, getShrineContactDamage, getShrineHealthUpgradeCost, getWeaponTuning, getUpgradeOptions, MAX_PERMANENT_SKILL_LEVELS, MAX_SHRINE_HEALTH_UPGRADES, MAX_SKILL_LEVEL, UPGRADE_CHOICE_COUNT, WAVE_DURATION, type DifficultyId, type Stats, type StatUpgradeLevels, type UpgradeId, type WeaponId, type WeaponLevels } from './game';
 
 type Point = { x: number; y: number };
 type Enemy = Point & { radius: number; health: number; speed: number; seed: number };
@@ -22,6 +22,7 @@ const STARTER_WEAPONS: Array<{ id: WeaponId; name: string; description: string }
   { id: 'wave', name: '파동술', description: '전방의 넓은 범위를 한 번에 공격' },
 ];
 const DIFFICULTY_OPTIONS: DifficultyId[] = ['low', 'medium', 'high'];
+const PROFILE_SAVE_KEY = 'night-ember-profile';
 
 const TECH_TREE: Array<{ name: string; stages: string[] }> = [
   { name: '불씨 탄환', stages: ['자동 조준 탄환 해금', '피해 +18% · 탄환 크기 증가 · 간격 -7%', '피해 +18% · 탄환 크기 증가 · 간격 -7%', '피해 +18% · 탄환 크기 증가 · 간격 -7%', '피해 +18% · 탄환 크기 증가 · 간격 -7%'] },
@@ -45,7 +46,7 @@ app.innerHTML = `
     <canvas class="canvas" aria-label="Night Ember game canvas"></canvas>
     <div class="hud">
       <div class="hud-group">
-        <div class="hud-pill" id="health">진지 100</div>
+        <div class="hud-pill" id="health">진지 70/70</div>
         <div class="hud-pill" id="wave">웨이브 1</div>
         <div class="hud-pill" id="score">잔불 0</div>
         <div class="hud-pill" id="difficulty">난이도 하</div>
@@ -100,8 +101,12 @@ let running = false;
 let paused = false;
 let wave = 1;
 let waveTime = WAVE_DURATION;
-let shrineHealth = 100;
+let shrineHealth = BASE_SHRINE_HEALTH;
+let maxShrineHealth = BASE_SHRINE_HEALTH;
 let score = 0;
+let bankedEmbers = 0;
+let shrineHealthUpgradeLevel = 0;
+const permanentSkillLevels: WeaponLevels = { ember: 0, lightning: 0, laser: 0, explosion: 0, blackhole: 0, wave: 0 };
 let spawnClock = 0;
 let shotClock = 0;
 let lightningClock = 0;
@@ -200,6 +205,7 @@ function showTitle() {
       <img class="title-emblem" src="./night-ember-emblem.svg" alt="불빛의 심장 휘장">
       <h1>불빛의 심장</h1>
       <p class="title-intro">몰려오는 괴물을 처치하고 중앙의 불꽃을 지키세요.</p>
+      <p class="shop-wallet">보유 잔불 <strong>${bankedEmbers}</strong></p>
       <section class="starter-picker" aria-labelledby="starter-title">
         <h2 id="starter-title">시작 무기 선택</h2>
         <div class="starter-grid">
@@ -226,6 +232,7 @@ function showTitle() {
         <button id="start">이 무기·난이도로 시작</button>
         ${saved ? '<button id="continue">이어하기</button>' : ''}
         <button id="tech-tree">기술 단계도</button>
+        <button id="ash-shop">잔불 상점</button>
       </div>
       <section class="guide" aria-labelledby="guide-title">
         <h2 id="guide-title">처음이라면</h2>
@@ -244,7 +251,7 @@ function showTitle() {
           </div>
           <div class="guide-item ember-note">
             <strong>잔불이란?</strong>
-            <span>현재는 처치 수를 나타내는 기록입니다. 상점이나 강화 구매에는 아직 사용할 수 없습니다.</span>
+            <span>적 처치로 모은 잔불은 판이 끝난 뒤에도 남습니다. 상점에서 진지 최대 생명력과 기술 숙련도를 영구 강화할 수 있습니다.</span>
           </div>
         </div>
       </section>
@@ -276,13 +283,73 @@ function showTitle() {
   overlay.querySelector('#start')?.addEventListener('click', () => startGame(false, selectedStartingWeapon, selectedDifficulty));
   overlay.querySelector('#continue')?.addEventListener('click', () => startGame(true));
   overlay.querySelector('#tech-tree')?.addEventListener('click', showTechnologyMap);
+  overlay.querySelector('#ash-shop')?.addEventListener('click', showAshShop);
+}
+
+function showAshShop() {
+  const healthCost = getShrineHealthUpgradeCost(shrineHealthUpgradeLevel);
+  const healthMaxed = shrineHealthUpgradeLevel >= MAX_SHRINE_HEALTH_UPGRADES;
+  const overlay = showOverlay(`
+    <section class="panel shop-panel">
+      <h2>잔불 제단</h2>
+      <p class="shop-wallet">보유 잔불 <strong>${bankedEmbers}</strong></p>
+      <div class="shop-grid">
+        <article class="shop-card">
+          <h3>진지의 심장</h3>
+          <p>최대 생명력 ${getMaxShrineHealth(shrineHealthUpgradeLevel)}${healthMaxed ? ' · 최대' : ` → ${getMaxShrineHealth(shrineHealthUpgradeLevel + 1)}`}</p>
+          <span>모든 새 게임과 이어하기에 영구 적용됩니다.</span>
+          <button class="shop-button" data-buy-health ${healthMaxed || bankedEmbers < healthCost ? 'disabled' : ''}>
+            ${healthMaxed ? '최대 강화' : `강화 · 잔불 ${healthCost}`}
+          </button>
+        </article>
+        ${STARTER_WEAPONS.map((weapon) => {
+          const level = permanentSkillLevels[weapon.id];
+          const maxed = level >= MAX_PERMANENT_SKILL_LEVELS;
+          const cost = getPermanentSkillUpgradeCost(level);
+          return `
+            <article class="shop-card">
+              <h3>${weapon.name}</h3>
+              <p>영구 숙련 ${level}/${MAX_PERMANENT_SKILL_LEVELS}</p>
+              <span>새 게임에서 선택하거나 웨이브 중 해금하면 Lv.${level + 1}로 시작합니다.</span>
+              <button class="shop-button" data-buy-skill="${weapon.id}" ${maxed || bankedEmbers < cost ? 'disabled' : ''}>
+                ${maxed ? '최대 숙련' : `숙련 강화 · 잔불 ${cost}`}
+              </button>
+            </article>
+          `;
+        }).join('')}
+      </div>
+      <div class="main-actions"><button id="back-to-title">돌아가기</button></div>
+    </section>
+  `);
+  overlay.querySelector('[data-buy-health]')?.addEventListener('click', () => {
+    if (shrineHealthUpgradeLevel >= MAX_SHRINE_HEALTH_UPGRADES || bankedEmbers < healthCost) return;
+    bankedEmbers -= healthCost;
+    shrineHealthUpgradeLevel += 1;
+    saveProfile();
+    showAshShop();
+  });
+  for (const button of overlay.querySelectorAll<HTMLButtonElement>('[data-buy-skill]')) {
+    button.addEventListener('click', () => {
+      const weaponId = button.dataset.buySkill;
+      const weapon = STARTER_WEAPONS.find((candidate) => candidate.id === weaponId);
+      if (!weapon) return;
+      const level = permanentSkillLevels[weapon.id];
+      const cost = getPermanentSkillUpgradeCost(level);
+      if (level >= MAX_PERMANENT_SKILL_LEVELS || bankedEmbers < cost) return;
+      bankedEmbers -= cost;
+      permanentSkillLevels[weapon.id] += 1;
+      saveProfile();
+      showAshShop();
+    });
+  }
+  overlay.querySelector('#back-to-title')?.addEventListener('click', showTitle);
 }
 
 function showTechnologyMap() {
   const overlay = showOverlay(`
     <section class="panel technology-panel">
       <h2>기술 단계도</h2>
-      <p>각 기술은 최대 Lv.${MAX_SKILL_LEVEL}까지 강화할 수 있습니다. 시작 무기는 선택한 기술 Lv.1로 출발합니다.</p>
+      <p>각 기술은 최대 Lv.${MAX_SKILL_LEVEL}까지 강화할 수 있습니다. 상점의 영구 숙련도는 선택하거나 해금한 기술의 시작 레벨을 높입니다.</p>
       <div class="technology-grid">
         ${TECH_TREE.map((technology) => `
           <article class="technology-card">
@@ -304,6 +371,7 @@ function startGame(loadSave: boolean, startingWeapon = selectedStartingWeapon, d
   Object.assign(stats, { damage: 1, fireRate: 1.1, speed: 175, firePower: 1 });
   Object.assign(statUpgradeLevels, { damage: 0, fireRate: 0, speed: 0, firePower: 0 });
   Object.assign(weaponLevels, { ember: 0, lightning: 0, laser: 0, explosion: 0, blackhole: 0, wave: 0 });
+  maxShrineHealth = getMaxShrineHealth(shrineHealthUpgradeLevel);
   chainLevel = 0;
   blastRadiusLevel = 0;
   if (loadSave) {
@@ -311,7 +379,8 @@ function startGame(loadSave: boolean, startingWeapon = selectedStartingWeapon, d
       const save = JSON.parse(localStorage.getItem('night-ember-save') || '{}');
       wave = Math.max(1, Number(save.wave) || 1);
       score = Number(save.score) || 0;
-      shrineHealth = Number(save.shrineHealth) || 100;
+      const savedHealth = Number(save.shrineHealth);
+      shrineHealth = Number.isFinite(savedHealth) && savedHealth > 0 ? clamp(savedHealth, 1, maxShrineHealth) : maxShrineHealth;
       const savedWeapon = STARTER_WEAPONS.find((weapon) => weapon.id === save.startingWeapon);
       selectedStartingWeapon = savedWeapon?.id ?? 'ember';
       selectedDifficulty = isDifficultyId(save.difficulty) ? save.difficulty : DEFAULT_DIFFICULTY;
@@ -338,16 +407,16 @@ function startGame(loadSave: boolean, startingWeapon = selectedStartingWeapon, d
     } catch {
       wave = 1;
       score = 0;
-      shrineHealth = 100;
+      shrineHealth = maxShrineHealth;
       selectedDifficulty = DEFAULT_DIFFICULTY;
     }
   } else {
     wave = 1;
     score = 0;
-    shrineHealth = 100;
+    shrineHealth = maxShrineHealth;
     selectedStartingWeapon = startingWeapon;
     selectedDifficulty = difficulty;
-    weaponLevels[selectedStartingWeapon] = 1;
+    weaponLevels[selectedStartingWeapon] = 1 + permanentSkillLevels[selectedStartingWeapon];
   }
   waveTime = WAVE_DURATION;
   enemies = [];
@@ -377,6 +446,36 @@ function saveGame() {
     chainLevel,
     blastRadiusLevel,
   }));
+}
+
+function saveProfile() {
+  localStorage.setItem(PROFILE_SAVE_KEY, JSON.stringify({
+    bankedEmbers,
+    shrineHealthUpgradeLevel,
+    permanentSkillLevels,
+  }));
+}
+
+function loadProfile() {
+  const raw = localStorage.getItem(PROFILE_SAVE_KEY);
+  if (!raw) return;
+  try {
+    const profile = JSON.parse(raw);
+    if (Number.isFinite(profile.bankedEmbers)) bankedEmbers = Math.max(0, Math.floor(profile.bankedEmbers));
+    if (Number.isFinite(profile.shrineHealthUpgradeLevel)) {
+      shrineHealthUpgradeLevel = Math.floor(clamp(profile.shrineHealthUpgradeLevel, 0, MAX_SHRINE_HEALTH_UPGRADES));
+    }
+    if (profile.permanentSkillLevels && typeof profile.permanentSkillLevels === 'object') {
+      for (const weapon of STARTER_WEAPONS) {
+        const level = profile.permanentSkillLevels[weapon.id];
+        if (Number.isFinite(level)) {
+          permanentSkillLevels[weapon.id] = Math.floor(clamp(level, 0, MAX_PERMANENT_SKILL_LEVELS));
+        }
+      }
+    }
+  } catch (error) {
+    console.error('잔불 프로필을 불러오지 못했습니다.', error);
+  }
 }
 
 function spawnEnemy() {
@@ -811,7 +910,8 @@ function showUpgrade() {
     if (selectedIds.size !== selectionLimit) return;
     for (const id of selectedIds) {
       if (id === 'ember' || id === 'lightning' || id === 'laser' || id === 'explosion' || id === 'blackhole' || id === 'wave') {
-        weaponLevels[id] = Math.min(MAX_SKILL_LEVEL, weaponLevels[id] + 1);
+        const nextLevel = weaponLevels[id] === 0 ? 1 + permanentSkillLevels[id] : weaponLevels[id] + 1;
+        weaponLevels[id] = Math.min(MAX_SKILL_LEVEL, nextLevel);
       } else if (id === 'chain') {
         chainLevel = Math.min(MAX_SKILL_LEVEL, chainLevel + 1);
       } else if (id === 'blastRadius') {
@@ -835,23 +935,29 @@ function showUpgrade() {
 
 function endGame() {
   running = false;
-  saveGame();
+  const earnedEmbers = score;
+  bankedEmbers += earnedEmbers;
+  score = 0;
+  localStorage.removeItem('night-ember-save');
+  saveProfile();
   showOverlay(`
     <section class="panel">
       <h2>불꽃이 잠들었습니다</h2>
-      <p>${wave}웨이브까지 버텼고, ${score}개의 잔불을 얻었습니다.</p>
+      <p>${wave}웨이브까지 버텼습니다. 이번 판 잔불 ${earnedEmbers}개를 정산해 보유 잔불은 ${bankedEmbers}개입니다.</p>
       <div class="main-actions">
         <button id="retry">다시 도전</button>
+        <button id="shop">잔불 상점</button>
         <button id="menu">처음으로</button>
       </div>
     </section>
   `);
   document.querySelector('#retry')?.addEventListener('click', () => startGame(false));
+  document.querySelector('#shop')?.addEventListener('click', showAshShop);
   document.querySelector('#menu')?.addEventListener('click', showTitle);
 }
 
 function updateHud() {
-  healthElement.textContent = `진지 ${Math.ceil(shrineHealth)}`;
+  healthElement.textContent = `진지 ${Math.ceil(shrineHealth)}/${maxShrineHealth}`;
   waveElement.textContent = `웨이브 ${wave}`;
   difficultyElement.textContent = `난이도 ${DIFFICULTIES[selectedDifficulty].label}`;
   timerElement.textContent = `00:${Math.ceil(waveTime).toString().padStart(2, '0')}`;
@@ -1018,7 +1124,7 @@ function update(dt: number) {
     const dxShrine = shrineX - enemy.x;
     const dyShrine = shrineY - enemy.y;
     if (Math.hypot(dxShrine, dyShrine) < 58 * WORLD_SCALE + enemy.radius) {
-      shrineHealth -= enemy.radius * 0.75 * DIFFICULTIES[selectedDifficulty].shrineDamage * dt;
+      shrineHealth -= getShrineContactDamage(enemy.radius, selectedDifficulty);
       enemy.health = 0;
       screenShake = 8;
       burst(enemy.x, enemy.y, '#fb7185', 18, 120);
@@ -1040,7 +1146,9 @@ function update(dt: number) {
   if (shrineHealth <= 0) {
     shrineHealth = 0;
     endGame();
-  } else if (waveTime <= 0) {
+    return;
+  }
+  if (waveTime <= 0) {
     showUpgrade();
   }
   updateHud();
@@ -1589,6 +1697,7 @@ function loadVolumePreference(key: string, defaultValue: number): number {
 }
 
 resize();
+loadProfile();
 updateVolumeReadouts();
 showTitle();
 requestAnimationFrame(frame);

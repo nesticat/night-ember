@@ -15,6 +15,9 @@ export type StatUpgradeLevels = Record<StatUpgradeId, number>;
 export const WAVE_DURATION = 10;
 export const MAX_SKILL_LEVEL = 5;
 export const UPGRADE_CHOICE_COUNT = 5;
+export const BASE_SHRINE_HEALTH = 70;
+export const MAX_SHRINE_HEALTH_UPGRADES = 8;
+export const MAX_PERMANENT_SKILL_LEVELS = MAX_SKILL_LEVEL - 1;
 export const DEFAULT_DIFFICULTY: DifficultyId = 'low';
 export const DIFFICULTIES: Record<DifficultyId, {
   label: string;
@@ -93,6 +96,23 @@ export function getWeaponTuning(id: WeaponId, level: number, fireRate = 1.1): We
 export function getLightningTargetCount(weaponLevel: number, chainLevel: number): number {
   const extraChainTargets = Math.floor(clamp(chainLevel, 0, MAX_SKILL_LEVEL));
   return 3 + extraChainTargets + getWeaponTuning('lightning', weaponLevel).extraTargets;
+}
+
+export function getMaxShrineHealth(upgradeLevel: number): number {
+  const upgrades = Math.floor(clamp(upgradeLevel, 0, MAX_SHRINE_HEALTH_UPGRADES));
+  return BASE_SHRINE_HEALTH + upgrades * 10;
+}
+
+export function getShrineHealthUpgradeCost(upgradeLevel: number): number {
+  return 20 + Math.floor(clamp(upgradeLevel, 0, MAX_SHRINE_HEALTH_UPGRADES)) * 15;
+}
+
+export function getPermanentSkillUpgradeCost(skillLevel: number): number {
+  return 15 + Math.floor(clamp(skillLevel, 0, MAX_PERMANENT_SKILL_LEVELS)) * 20;
+}
+
+export function getShrineContactDamage(enemyRadius: number, difficulty: DifficultyId): number {
+  return enemyRadius * 0.75 * DIFFICULTIES[difficulty].shrineDamage;
 }
 
 export function getEnemySpawnInterval(wave: number, difficulty: DifficultyId): number {

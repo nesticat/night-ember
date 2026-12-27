@@ -94,12 +94,12 @@ export function getEnemySpawnInterval(wave: number, difficulty: DifficultyId): n
   return Math.max(0.08, (0.72 - wave * 0.035) * 0.5 * DIFFICULTIES[difficulty].spawnInterval);
 }
 
-export function getUpgradeOptions(wave: number, progress: UpgradeProgress = {
+export function getUpgradeOptions(progress: UpgradeProgress = {
   weaponLevels: { ember: 0, lightning: 0, laser: 0, explosion: 0, blackhole: 0, wave: 0 },
   statUpgradeLevels: { damage: 0, fireRate: 0, speed: 0, firePower: 0 },
   chainLevel: 0,
   blastRadiusLevel: 0,
-}, choiceCount = UPGRADE_CHOICE_COUNT): Upgrade[] {
+}, choiceCount = UPGRADE_CHOICE_COUNT, random: () => number = Math.random): Upgrade[] {
   const options: Upgrade[] = [
     { id: 'damage', name: '달궈진 불꽃', description: '공격 피해가 25% 증가합니다.' },
     { id: 'fireRate', name: '빠른 손짓', description: '공격 속도가 18% 증가합니다.' },
@@ -128,8 +128,12 @@ export function getUpgradeOptions(wave: number, progress: UpgradeProgress = {
     return [{ id: 'continue', name: '모든 기술 완성', description: '모든 기술이 최대 레벨입니다. 다음 웨이브로 진행합니다.' }];
   }
   if (available.length <= choiceCount) return available;
-  const offset = (wave * 3) % available.length;
-  return Array.from({ length: choiceCount }, (_, index) => available[(offset + index) % available.length]);
+  const shuffled = [...available];
+  for (let index = 0; index < choiceCount; index++) {
+    const swapIndex = index + Math.floor(random() * (shuffled.length - index));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled.slice(0, choiceCount);
 }
 
 export function applyUpgrade(stats: Stats, id: StatUpgradeId): Stats {

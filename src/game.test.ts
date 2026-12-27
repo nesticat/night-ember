@@ -34,10 +34,18 @@ describe('game helpers', () => {
   });
 
   it('returns five distinct upgrade options', () => {
-    const options = getUpgradeOptions(1);
+    const options = getUpgradeOptions();
     expect(UPGRADE_CHOICE_COUNT).toBe(5);
     expect(options).toHaveLength(5);
     expect(new Set(options.map((option) => option.id)).size).toBe(5);
+  });
+
+  it('randomizes which eligible upgrades appear among the five choices', () => {
+    const firstEligible = getUpgradeOptions(undefined, UPGRADE_CHOICE_COUNT, () => 0);
+    const lastEligible = getUpgradeOptions(undefined, UPGRADE_CHOICE_COUNT, () => 0.999);
+    expect(firstEligible.map((option) => option.id)).not.toEqual(lastEligible.map((option) => option.id));
+    expect(new Set(firstEligible.map((option) => option.id)).size).toBe(UPGRADE_CHOICE_COUNT);
+    expect(new Set(lastEligible.map((option) => option.id)).size).toBe(UPGRADE_CHOICE_COUNT);
   });
 
   it('uses the existing balance as low difficulty and scales higher difficulties', () => {
@@ -58,19 +66,17 @@ describe('game helpers', () => {
       chainLevel: 0,
       blastRadiusLevel: 0,
     };
-    const options = getUpgradeOptions(4, progress);
-    expect(new Set(options.map((option) => option.id)).size).toBe(UPGRADE_CHOICE_COUNT);
-    const lightningUpgrade = Array.from({ length: 12 }, (_, index) => getUpgradeOptions(index + 1, progress))
-      .flat()
-      .find((option) => option.id === 'lightning');
+    const options = getUpgradeOptions(progress, 100);
+    expect(new Set(options.map((option) => option.id)).size).toBe(options.length);
+    const lightningUpgrade = options.find((option) => option.id === 'lightning');
     expect(lightningUpgrade?.name).toBe('연쇄 번개 강화');
-    expect(getUpgradeOptions(1).map((option) => option.id)).toContain('ember');
-    expect(getUpgradeOptions(1).map((option) => option.id)).toContain('lightning');
-    expect(getUpgradeOptions(2).map((option) => option.id)).toContain('explosion');
-    expect(getUpgradeOptions(2).map((option) => option.id)).toContain('laser');
-    expect(getUpgradeOptions(2).map((option) => option.id)).toContain('blackhole');
-    expect(getUpgradeOptions(3).map((option) => option.id)).toContain('wave');
-    expect(getUpgradeOptions(3).map((option) => option.id)).toContain('chain');
+    expect(getUpgradeOptions(undefined, 100).map((option) => option.id)).toContain('ember');
+    expect(getUpgradeOptions(undefined, 100).map((option) => option.id)).toContain('lightning');
+    expect(getUpgradeOptions(undefined, 100).map((option) => option.id)).toContain('explosion');
+    expect(getUpgradeOptions(undefined, 100).map((option) => option.id)).toContain('laser');
+    expect(getUpgradeOptions(undefined, 100).map((option) => option.id)).toContain('blackhole');
+    expect(getUpgradeOptions(undefined, 100).map((option) => option.id)).toContain('wave');
+    expect(getUpgradeOptions(undefined, 100).map((option) => option.id)).toContain('chain');
   });
 
   it('stops offering skills at their cap and provides a continue choice when complete', () => {
@@ -80,7 +86,7 @@ describe('game helpers', () => {
       chainLevel: MAX_SKILL_LEVEL,
       blastRadiusLevel: MAX_SKILL_LEVEL,
     };
-    expect(getUpgradeOptions(1, progress)).toEqual([
+    expect(getUpgradeOptions(progress)).toEqual([
       { id: 'continue', name: '모든 기술 완성', description: '모든 기술이 최대 레벨입니다. 다음 웨이브로 진행합니다.' },
     ]);
   });
@@ -92,7 +98,7 @@ describe('game helpers', () => {
       chainLevel: MAX_SKILL_LEVEL,
       blastRadiusLevel: MAX_SKILL_LEVEL,
     };
-    expect(getUpgradeOptions(1, progress).map((option) => option.id)).toEqual(['ember']);
+    expect(getUpgradeOptions(progress).map((option) => option.id)).toEqual(['ember']);
   });
 
   it('applies selected upgrades', () => {

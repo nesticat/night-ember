@@ -52,6 +52,7 @@ app.innerHTML = `
       </div>
       <div class="hud-tools">
         <button class="sound-toggle" id="sound-toggle" aria-pressed="true" aria-label="효과음 켜짐">♫ 효과음</button>
+        <button class="sound-toggle music-toggle" id="music-toggle" aria-pressed="true" aria-label="배경음악 켜짐" title="배경음악 켜기/끄기">음악</button>
         <div class="hud-pill" id="timer">00:10</div>
       </div>
     </div>
@@ -75,6 +76,7 @@ const weaponsElement = document.querySelector<HTMLElement>('#weapons')!;
 const skillListElement = document.querySelector<HTMLUListElement>('#skill-list')!;
 const joystick = document.querySelector<HTMLElement>('.joystick')!;
 const soundToggle = document.querySelector<HTMLButtonElement>('#sound-toggle')!;
+const musicToggle = document.querySelector<HTMLButtonElement>('#music-toggle')!;
 
 let width = 0;
 let height = 0;
@@ -98,6 +100,12 @@ let saveClock = 0;
 let ambientTime = 0;
 let audioContext: AudioContext | undefined;
 let soundEnabled = true;
+let musicEnabled = localStorage.getItem('night-ember-music-enabled') !== 'off';
+let musicMasterGain: GainNode | undefined;
+let musicOscillators: OscillatorNode[] = [];
+let musicNoteTimer: number | undefined;
+let musicStopTimer: number | undefined;
+let musicStep = 0;
 const keys = new Set<string>();
 const touchMove: Point = { x: 0, y: 0 };
 const player = { x: 0, y: 0, radius: 16 * WORLD_SCALE };
@@ -390,10 +398,16 @@ function burst(x: number, y: number, color: string, amount: number, speed = 80) 
 function unlockAudio() {
   audioContext ??= new AudioContext();
   if (audioContext.state === 'suspended') {
-    void audioContext.resume().catch(() => {
+    void audioContext.resume().then(() => {
+      if (musicEnabled) startBackgroundMusic();
+    }).catch(() => {
       soundEnabled = false;
+      musicEnabled = false;
       updateSoundToggle();
+      updateMusicToggle();
     });
+  } else if (musicEnabled) {
+    startBackgroundMusic();
   }
 }
 
@@ -401,6 +415,97 @@ function updateSoundToggle() {
   soundToggle.textContent = soundEnabled ? '♫ 효과음' : '♫ 음소거';
   soundToggle.setAttribute('aria-label', soundEnabled ? '효과음 켜짐' : '효과음 꺼짐');
   soundToggle.setAttribute('aria-pressed', String(soundEnabled));
+}
+
+function updateMusicToggle() {
+  musicToggle.textContent = musicEnabled ? '음악' : '음악 꺼짐';
+  musicToggle.setAttribute('aria-label', musicEnabled ? '배경음악 켜짐' : '배경음악 꺼짐');
+  musicToggle.setAttribute('aria-pressed', String(musicEnabled));
+}
+
+function trackMusicOscillator(oscillator: OscillatorNode) {
+  musicOscillators.push(oscillator);
+  oscillator.addEventListener('ended', () => {
+    musicOscillators = musicOscillators.filter((active) => active !== oscillator);
+  }, { once: true });
+}
+
+function playMusicNote(frequency: number, duration: number, type: OscillatorType, volume: number) {
+  if (!audioContext || !musicMasterGain) return;
+  const start = audioContext.currentTime;
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  oscillator.type = type;
+  oscillator.frequency.value = frequency;
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.9);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  oscillator.connect(gain);
+  gain.connect(musicMasterGain);
+  trackMusicOscillator(oscillator);
+  oscillator.start(start);
+  oscillator.stop(start + duration);
+}
+
+function scheduleMusicNote() {
+  if (!musicEnabled || !audioContext || !musicMasterGain) {
+    musicNoteTimer = undefined;
+    return;
+  }
+  const phrase = [110, 146.83, 164.81, 220, 196, 164.81, 146.83, 130.81];
+  const note = phrase[musicStep % phrase.length];
+  playMusicNote(note, 3.8, 'sine', 0.085);
+  if (musicStep % 4 === 0) playMusicNote(note * 2, 2.8, 'triangle', 0.028);
+  musicStep += 1;
+  musicNoteTimer = window.setTimeout(scheduleMusicNote, 3000);
+}
+
+function startBackgroundMusic() {
+  if (!audioContext || !musicEnabled) return;
+  if (musicStopTimer !== undefined) {
+    window.clearTimeout(musicStopTimer);
+    musicStopTimer = undefined;
+  }
+  if (!musicMasterGain) {
+    musicMasterGain = audioContext.createGain();
+    musicMasterGain.gain.value = 0.0001;
+    musicMasterGain.connect(audioContext.destination);
+    for (const [frequency, volume] of [[55, 0.11], [82.41, 0.055], [110, 0.025]]) {
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.value = frequency;
+      gain.gain.value = volume;
+      oscillator.connect(gain);
+      gain.connect(musicMasterGain);
+      trackMusicOscillator(oscillator);
+      oscillator.start();
+    }
+  }
+  const now = audioContext.currentTime;
+  musicMasterGain.gain.cancelScheduledValues(now);
+  musicMasterGain.gain.setTargetAtTime(0.2, now, 0.8);
+  if (musicNoteTimer === undefined) scheduleMusicNote();
+}
+
+function stopBackgroundMusic() {
+  if (!audioContext || !musicMasterGain) return;
+  if (musicNoteTimer !== undefined) {
+    window.clearTimeout(musicNoteTimer);
+    musicNoteTimer = undefined;
+  }
+  const master = musicMasterGain;
+  const now = audioContext.currentTime;
+  master.gain.cancelScheduledValues(now);
+  master.gain.setTargetAtTime(0.0001, now, 0.2);
+  musicStopTimer = window.setTimeout(() => {
+    if (musicEnabled || musicMasterGain !== master) return;
+    for (const oscillator of [...musicOscillators]) oscillator.stop();
+    musicOscillators = [];
+    master.disconnect();
+    musicMasterGain = undefined;
+    musicStopTimer = undefined;
+  }, 1400);
 }
 
 function playSkillSound(skill: WeaponId) {
@@ -633,7 +738,7 @@ function explode(x: number, y: number, damage: number) {
 
 function showUpgrade() {
   paused = true;
-  const options = getUpgradeOptions(wave, { weaponLevels, statUpgradeLevels, chainLevel, blastRadiusLevel });
+  const options = getUpgradeOptions({ weaponLevels, statUpgradeLevels, chainLevel, blastRadiusLevel });
   const selectionLimit = Math.min(2, options.length);
   const overlay = showOverlay(`
     <section class="panel upgrade-panel">
@@ -1403,6 +1508,14 @@ soundToggle.addEventListener('click', () => {
   if (soundEnabled) unlockAudio();
 });
 
+musicToggle.addEventListener('click', () => {
+  musicEnabled = !musicEnabled;
+  localStorage.setItem('night-ember-music-enabled', musicEnabled ? 'on' : 'off');
+  updateMusicToggle();
+  if (musicEnabled) unlockAudio();
+  else stopBackgroundMusic();
+});
+
 joystick.addEventListener('pointerdown', (event) => {
   joystick.setPointerCapture(event.pointerId);
   updateTouch(event);
@@ -1422,5 +1535,6 @@ function updateTouch(event: PointerEvent) {
 }
 
 resize();
+updateMusicToggle();
 showTitle();
 requestAnimationFrame(frame);

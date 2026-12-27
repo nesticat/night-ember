@@ -1,5 +1,5 @@
 import './style.css';
-import { applyUpgrade, clamp, getBasicShotCooldown, getUpgradeOptions, MAX_SKILL_LEVEL, WAVE_DURATION, type Stats, type StatUpgradeLevels, type UpgradeId, type WeaponId, type WeaponLevels } from './game';
+import { applyUpgrade, clamp, getWeaponTuning, getUpgradeOptions, MAX_SKILL_LEVEL, WAVE_DURATION, type Stats, type StatUpgradeLevels, type UpgradeId, type WeaponId, type WeaponLevels } from './game';
 
 type Point = { x: number; y: number };
 type Enemy = Point & { radius: number; health: number; speed: number; seed: number };
@@ -23,18 +23,18 @@ const STARTER_WEAPONS: Array<{ id: WeaponId; name: string; description: string }
 ];
 
 const TECH_TREE: Array<{ name: string; stages: string[] }> = [
-  { name: '불씨 탄환', stages: ['자동 조준 탄환 해금', '탄환 피해 +15%', '탄환 피해 +15%', '탄환 피해 +15%', '탄환 피해 +15%'] },
-  { name: '연쇄 번개', stages: ['번개 공격 해금 · 최대 3명 타격', '피해 +22% · 연쇄 +1명', '피해 +22% · 연쇄 +1명', '피해 +22% · 연쇄 +1명', '피해 +22% · 연쇄 +1명'] },
-  { name: '관통 레이저', stages: ['관통 광선 해금', '피해 +25% · 사거리 +45.5px', '피해 +25% · 사거리 +45.5px', '피해 +25% · 사거리 +45.5px', '피해 +25% · 사거리 +45.5px'] },
-  { name: '잿불 폭탄', stages: ['광역 폭발 해금', '피해 +24% · 반경 +7px', '피해 +24% · 반경 +7px', '피해 +24% · 반경 +7px', '피해 +24% · 반경 +7px'] },
-  { name: '심연의 소용돌이', stages: ['명중 지점에 2초 블랙홀 생성', '지속 피해 +22% · 반경 +8.4px · 간격 -0.12초', '지속 피해 +22% · 반경 +8.4px · 간격 -0.12초', '지속 피해 +22% · 반경 +8.4px · 간격 -0.12초', '지속 피해 +22% · 반경 +8.4px · 간격 -0.12초'] },
-  { name: '파동술', stages: ['전방 넓은 범위 공격 해금', '피해 +20% · 사거리 +42px · 반각 +5° · 간격 -0.22초', '피해 +20% · 사거리 +42px · 반각 +5° · 간격 -0.22초', '피해 +20% · 사거리 +42px · 반각 +5° · 간격 -0.22초', '피해 +20% · 사거리 +42px · 반각 +5° · 간격 -0.22초'] },
+  { name: '불씨 탄환', stages: ['자동 조준 탄환 해금', '피해 +18% · 탄환 크기 증가 · 간격 -7%', '피해 +18% · 탄환 크기 증가 · 간격 -7%', '피해 +18% · 탄환 크기 증가 · 간격 -7%', '피해 +18% · 탄환 크기 증가 · 간격 -7%'] },
+  { name: '연쇄 번개', stages: ['번개 공격 해금 · 최대 3명 타격', '피해 +22% · 연쇄 +1명 · 간격 -7%', '피해 +22% · 연쇄 +1명 · 간격 -7%', '피해 +22% · 연쇄 +1명 · 간격 -7%', '피해 +22% · 연쇄 +1명 · 간격 -7%'] },
+  { name: '관통 레이저', stages: ['관통 광선 해금', '피해 +25% · 사거리 +45.5px · 간격 -7%', '피해 +25% · 사거리 +45.5px · 간격 -7%', '피해 +25% · 사거리 +45.5px · 간격 -7%', '피해 +25% · 사거리 +45.5px · 간격 -7%'] },
+  { name: '잿불 폭탄', stages: ['광역 폭발 해금', '피해 +24% · 폭발 반경 +7px · 간격 -7%', '피해 +24% · 폭발 반경 +7px · 간격 -7%', '피해 +24% · 폭발 반경 +7px · 간격 -7%', '피해 +24% · 폭발 반경 +7px · 간격 -7%'] },
+  { name: '심연의 소용돌이', stages: ['명중 지점에 2초 블랙홀 생성', '지속 피해 +22% · 반경 +8.4px · 지속시간 +0.1초 · 간격 -7%', '지속 피해 +22% · 반경 +8.4px · 지속시간 +0.1초 · 간격 -7%', '지속 피해 +22% · 반경 +8.4px · 지속시간 +0.1초 · 간격 -7%', '지속 피해 +22% · 반경 +8.4px · 지속시간 +0.1초 · 간격 -7%'] },
+  { name: '파동술', stages: ['전방 넓은 범위 공격 해금', '피해 +20% · 사거리 +42px · 각도 +5° · 간격 -7%', '피해 +20% · 사거리 +42px · 각도 +5° · 간격 -7%', '피해 +20% · 사거리 +42px · 각도 +5° · 간격 -7%', '피해 +20% · 사거리 +42px · 각도 +5° · 간격 -7%'] },
   { name: '달궈진 불꽃', stages: ['공격 피해 ×1.25', '공격 피해 ×1.25', '공격 피해 ×1.25', '공격 피해 ×1.25', '공격 피해 ×1.25'] },
   { name: '빠른 손짓', stages: ['공격 간격 ×0.82', '공격 간격 ×0.82', '공격 간격 ×0.82', '공격 간격 ×0.82', '공격 간격 ×0.82'] },
   { name: '바람의 자취', stages: ['이동 속도 +18', '이동 속도 +18', '이동 속도 +18', '이동 속도 +18', '이동 속도 +18'] },
   { name: '확산 불씨', stages: ['발사체 크기 강화', '발사체 크기 강화', '발사체 크기 강화', '발사체 크기 강화', '발사체 크기 강화'] },
   { name: '폭풍의 도약', stages: ['번개 연쇄 타격 +1명', '번개 연쇄 타격 +1명', '번개 연쇄 타격 +1명', '번개 연쇄 타격 +1명', '번개 연쇄 타격 +1명'] },
-  { name: '불씨 확산', stages: ['폭발 반경 +10.5', '폭발 반경 +10.5', '폭발 반경 +10.5', '폭발 반경 +10.5', '폭발 반경 +10.5'] },
+  { name: '불씨 확산', stages: ['폭발 반경 +10.5px', '폭발 반경 +10.5px', '폭발 반경 +10.5px', '폭발 반경 +10.5px', '폭발 반경 +10.5px'] },
 ];
 
 const WORLD_SCALE = 0.7;
@@ -48,7 +48,10 @@ app.innerHTML = `
         <div class="hud-pill" id="wave">웨이브 1</div>
         <div class="hud-pill" id="score">잔불 0</div>
       </div>
-      <div class="hud-pill" id="timer">00:30</div>
+      <div class="hud-tools">
+        <button class="sound-toggle" id="sound-toggle" aria-pressed="true" aria-label="효과음 켜짐">♫ 효과음</button>
+        <div class="hud-pill" id="timer">00:10</div>
+      </div>
     </div>
     <div class="weapon-hud" id="weapons">기본 무기 · 불씨 탄환</div>
     <aside class="skill-panel" aria-label="보유 기술">
@@ -68,6 +71,7 @@ const scoreElement = document.querySelector<HTMLElement>('#score')!;
 const weaponsElement = document.querySelector<HTMLElement>('#weapons')!;
 const skillListElement = document.querySelector<HTMLUListElement>('#skill-list')!;
 const joystick = document.querySelector<HTMLElement>('.joystick')!;
+const soundToggle = document.querySelector<HTMLButtonElement>('#sound-toggle')!;
 
 let width = 0;
 let height = 0;
@@ -89,6 +93,8 @@ let waveClock = 0;
 let screenShake = 0;
 let saveClock = 0;
 let ambientTime = 0;
+let audioContext: AudioContext | undefined;
+let soundEnabled = true;
 const keys = new Set<string>();
 const touchMove: Point = { x: 0, y: 0 };
 const player = { x: 0, y: 0, radius: 16 * WORLD_SCALE };
@@ -106,13 +112,18 @@ let effects: CombatEffect[] = [];
 let blackholes: BlackHole[] = [];
 const ruins: Ruin[] = [];
 
+function seeded(index: number, salt = 0): number {
+  const value = Math.sin(index * 127.1 + salt * 311.7) * 43758.5453;
+  return value - Math.floor(value);
+}
+
 for (let i = 0; i < 38; i++) {
   ruins.push({
     x: 0,
     y: 0,
-    size: (16 + Math.random() * 38) * WORLD_SCALE,
-    rotation: Math.random() * Math.PI,
-    kind: Math.floor(Math.random() * 3),
+    size: (16 + seeded(i, 1) * 38) * WORLD_SCALE,
+    rotation: seeded(i, 2) * Math.PI,
+    kind: Math.floor(seeded(i, 3) * 3),
   });
 }
 
@@ -136,8 +147,8 @@ function generateRuinPositions() {
   for (let i = 0; i < ruins.length; i++) {
     const column = i % 7;
     const row = Math.floor(i / 7);
-    ruins[i].x = ((column + 0.5) / 7) * width + Math.sin(i * 7.4) * 18;
-    ruins[i].y = ((row + 0.5) / 6) * height + Math.cos(i * 4.1) * 14;
+    ruins[i].x = ((column + 0.5) / 7) * width + (seeded(i, 4) - 0.5) * 36;
+    ruins[i].y = ((row + 0.5) / 6) * height + (seeded(i, 5) - 0.5) * 28;
   }
 }
 
@@ -235,6 +246,7 @@ function showTechnologyMap() {
 }
 
 function startGame(loadSave: boolean, startingWeapon = selectedStartingWeapon) {
+  unlockAudio();
   Object.assign(stats, { damage: 1, fireRate: 1.1, speed: 175, firePower: 1 });
   Object.assign(statUpgradeLevels, { damage: 0, fireRate: 0, speed: 0, firePower: 0 });
   Object.assign(weaponLevels, { ember: 0, lightning: 0, laser: 0, explosion: 0, blackhole: 0, wave: 0 });
@@ -338,9 +350,53 @@ function burst(x: number, y: number, color: string, amount: number, speed = 80) 
   }
 }
 
+function unlockAudio() {
+  audioContext ??= new AudioContext();
+  if (audioContext.state === 'suspended') {
+    void audioContext.resume().catch(() => {
+      soundEnabled = false;
+      updateSoundToggle();
+    });
+  }
+}
+
+function updateSoundToggle() {
+  soundToggle.textContent = soundEnabled ? '♫ 효과음' : '♫ 음소거';
+  soundToggle.setAttribute('aria-label', soundEnabled ? '효과음 켜짐' : '효과음 꺼짐');
+  soundToggle.setAttribute('aria-pressed', String(soundEnabled));
+}
+
+function playSkillSound(skill: WeaponId) {
+  if (!soundEnabled || !audioContext || audioContext.state !== 'running') return;
+  const presets: Record<WeaponId, { from: number; to: number; duration: number; type: OscillatorType; volume: number }> = {
+    ember: { from: 620, to: 250, duration: 0.11, type: 'triangle', volume: 0.045 },
+    lightning: { from: 980, to: 210, duration: 0.2, type: 'sawtooth', volume: 0.035 },
+    laser: { from: 1750, to: 420, duration: 0.19, type: 'sine', volume: 0.04 },
+    explosion: { from: 150, to: 48, duration: 0.28, type: 'triangle', volume: 0.075 },
+    blackhole: { from: 230, to: 64, duration: 0.36, type: 'sine', volume: 0.055 },
+    wave: { from: 170, to: 520, duration: 0.26, type: 'triangle', volume: 0.05 },
+  };
+  const preset = presets[skill];
+  const start = audioContext.currentTime;
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  oscillator.type = preset.type;
+  oscillator.frequency.setValueAtTime(preset.from, start);
+  oscillator.frequency.exponentialRampToValueAtTime(preset.to, start + preset.duration);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(preset.volume, start + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + preset.duration);
+  oscillator.connect(gain);
+  gain.connect(audioContext.destination);
+  oscillator.start(start);
+  oscillator.stop(start + preset.duration);
+}
+
 function shoot() {
   const target = nearestEnemy(player);
   if (!target) return;
+  playSkillSound('ember');
+  const tuning = getWeaponTuning('ember', weaponLevels.ember, stats.fireRate);
   const dx = target.x - player.x;
   const dy = target.y - player.y;
   const length = Math.hypot(dx, dy) || 1;
@@ -349,8 +405,8 @@ function shoot() {
     y: player.y,
     vx: dx / length * 330,
     vy: dy / length * 330,
-    radius: (4 + stats.firePower * 2 + (weaponLevels.ember - 1) * 0.45) * WORLD_SCALE,
-    damage: stats.damage * 10 * (1 + (weaponLevels.ember - 1) * 0.15),
+    radius: (4 + stats.firePower * 2 + tuning.projectileSizeBonus) * WORLD_SCALE,
+    damage: stats.damage * 10 * tuning.damageMultiplier,
     life: 1.8,
     kind: 'ember',
     targetX: target.x,
@@ -377,11 +433,13 @@ function nearestEnemy(from: Point, excluded: Set<Enemy> = new Set()): Enemy | un
 function fireLightning() {
   const first = nearestEnemy(player);
   if (!first) return;
+  playSkillSound('lightning');
+  const tuning = getWeaponTuning('lightning', weaponLevels.lightning, stats.fireRate);
   const struck = new Set<Enemy>();
   const points: Point[] = [{ x: player.x, y: player.y }];
   let current = first;
-  let jumps = 3 + chainLevel + Math.max(0, weaponLevels.lightning - 1);
-  const hitDamage = stats.damage * 13 * (1 + Math.max(0, weaponLevels.lightning - 1) * 0.22);
+  let jumps = 3 + chainLevel + tuning.extraTargets;
+  const hitDamage = stats.damage * 13 * tuning.damageMultiplier;
   while (jumps > 0 && current) {
     current.health -= hitDamage;
     struck.add(current);
@@ -403,11 +461,13 @@ function fireLightning() {
 function fireLaser() {
   const target = nearestEnemy(player);
   if (!target) return;
+  playSkillSound('laser');
   const dx = target.x - player.x;
   const dy = target.y - player.y;
   const length = Math.hypot(dx, dy) || 1;
   const direction = { x: dx / length, y: dy / length };
-  const range = (540 + Math.max(0, weaponLevels.laser - 1) * 65) * WORLD_SCALE;
+  const tuning = getWeaponTuning('laser', weaponLevels.laser, stats.fireRate);
+  const range = (540 + tuning.rangeBonus) * WORLD_SCALE;
   const end = { x: player.x + direction.x * range, y: player.y + direction.y * range };
   for (const enemy of enemies) {
     const projection = (enemy.x - player.x) * direction.x + (enemy.y - player.y) * direction.y;
@@ -415,7 +475,7 @@ function fireLaser() {
     const closestX = player.x + direction.x * projection;
     const closestY = player.y + direction.y * projection;
     if (Math.hypot(enemy.x - closestX, enemy.y - closestY) <= enemy.radius + 9 * WORLD_SCALE) {
-      enemy.health -= stats.damage * 19 * (1 + Math.max(0, weaponLevels.laser - 1) * 0.25);
+      enemy.health -= stats.damage * 19 * tuning.damageMultiplier;
       burst(enemy.x, enemy.y, '#f0abfc', 6, 62);
       if (enemy.health <= 0) {
         score += 1;
@@ -433,13 +493,14 @@ function launchBomb() {
   const dx = target.x - player.x;
   const dy = target.y - player.y;
   const length = Math.hypot(dx, dy) || 1;
+  const tuning = getWeaponTuning('explosion', weaponLevels.explosion, stats.fireRate);
   shots.push({
     x: player.x,
     y: player.y,
     vx: dx / length * 235,
     vy: dy / length * 235,
-    radius: 9 * WORLD_SCALE,
-    damage: stats.damage * 17 * (1 + Math.max(0, weaponLevels.explosion - 1) * 0.24),
+    radius: (9 + (stats.firePower - 1) * 2) * WORLD_SCALE,
+    damage: stats.damage * 17 * tuning.damageMultiplier,
     life: 2.4,
     kind: 'bomb',
     targetX: target.x,
@@ -453,13 +514,15 @@ function launchBlackHoleOrb() {
   const dx = target.x - player.x;
   const dy = target.y - player.y;
   const length = Math.hypot(dx, dy) || 1;
+  const tuning = getWeaponTuning('blackhole', weaponLevels.blackhole, stats.fireRate);
+  playSkillSound('blackhole');
   shots.push({
     x: player.x,
     y: player.y,
     vx: dx / length * 275,
     vy: dy / length * 275,
-    radius: 8 * WORLD_SCALE,
-    damage: stats.damage * 4 * (1 + (weaponLevels.blackhole - 1) * 0.22),
+    radius: (8 + (stats.firePower - 1) * 2) * WORLD_SCALE,
+    damage: stats.damage * 4 * tuning.damageMultiplier,
     life: 2,
     kind: 'blackhole',
     targetX: target.x,
@@ -469,24 +532,27 @@ function launchBlackHoleOrb() {
 
 function createBlackHole(x: number, y: number) {
   const level = weaponLevels.blackhole;
+  const tuning = getWeaponTuning('blackhole', level, stats.fireRate);
   blackholes.push({
     x,
     y,
-    radius: (85 + (level - 1) * 12) * WORLD_SCALE,
-    life: 2,
+    radius: (85 + tuning.radiusBonus) * WORLD_SCALE,
+    life: 2 + tuning.durationBonus,
     tickClock: 0.12,
-    damage: stats.damage * 6 * (1 + (level - 1) * 0.22),
+    damage: stats.damage * 6 * tuning.damageMultiplier,
   });
 }
 
 function fireWave() {
   const target = nearestEnemy(player);
   if (!target) return;
+  playSkillSound('wave');
   const angle = Math.atan2(target.y - player.y, target.x - player.x);
   const level = weaponLevels.wave;
-  const range = (300 + (level - 1) * 60) * WORLD_SCALE;
-  const halfAngle = 0.85 + (level - 1) * (5 * Math.PI / 180);
-  const damage = stats.damage * 18 * (1 + (level - 1) * 0.2);
+  const tuning = getWeaponTuning('wave', level, stats.fireRate);
+  const range = (300 + tuning.rangeBonus) * WORLD_SCALE;
+  const halfAngle = 0.85 + tuning.spreadBonus;
+  const damage = stats.damage * 18 * tuning.damageMultiplier;
   for (const enemy of enemies) {
     if (enemy.health <= 0) continue;
     const dx = enemy.x - player.x;
@@ -509,7 +575,9 @@ function fireWave() {
 }
 
 function explode(x: number, y: number, damage: number) {
-  const radius = (76 + blastRadiusLevel * 15 + Math.max(0, weaponLevels.explosion - 1) * 10) * WORLD_SCALE;
+  playSkillSound('explosion');
+  const explosionTuning = getWeaponTuning('explosion', Math.max(1, weaponLevels.explosion), stats.fireRate);
+  const radius = (76 + blastRadiusLevel * 15 + explosionTuning.radiusBonus) * WORLD_SCALE;
   for (const enemy of enemies) {
     if (Math.hypot(enemy.x - x, enemy.y - y) <= radius + enemy.radius) {
       enemy.health -= damage;
@@ -535,7 +603,7 @@ function showUpgrade() {
       <p>웨이브 ${wave}의 흔적이 남았습니다.</p>
       <div class="cards">
         ${options.map((option) => `
-          <button class="upgrade-card" data-upgrade="${option.id}">
+          <button class="upgrade-card upgrade-${option.id.toLowerCase()}" data-upgrade="${option.id}">
             <strong>${option.name}</strong>
             <span>${option.description}</span>
           </button>
@@ -650,27 +718,27 @@ function update(dt: number) {
 
   if (weaponLevels.ember > 0 && shotClock <= 0) {
     shoot();
-    shotClock = getBasicShotCooldown(stats.fireRate);
+    shotClock = getWeaponTuning('ember', weaponLevels.ember, stats.fireRate).cooldown;
   }
   if (weaponLevels.lightning > 0 && lightningClock <= 0) {
     fireLightning();
-    lightningClock = Math.max(0.9, 1.8 - weaponLevels.lightning * 0.13) * stats.fireRate;
+    lightningClock = getWeaponTuning('lightning', weaponLevels.lightning, stats.fireRate).cooldown;
   }
   if (weaponLevels.laser > 0 && laserClock <= 0) {
     fireLaser();
-    laserClock = Math.max(0.8, 2.5 - weaponLevels.laser * 0.18) * stats.fireRate;
+    laserClock = getWeaponTuning('laser', weaponLevels.laser, stats.fireRate).cooldown;
   }
   if (weaponLevels.explosion > 0 && explosionClock <= 0) {
     launchBomb();
-    explosionClock = Math.max(1.1, 3.2 - weaponLevels.explosion * 0.2) * stats.fireRate;
+    explosionClock = getWeaponTuning('explosion', weaponLevels.explosion, stats.fireRate).cooldown;
   }
   if (weaponLevels.blackhole > 0 && blackholeClock <= 0) {
     launchBlackHoleOrb();
-    blackholeClock = Math.max(0.9, 1.9 - weaponLevels.blackhole * 0.12) * stats.fireRate;
+    blackholeClock = getWeaponTuning('blackhole', weaponLevels.blackhole, stats.fireRate).cooldown;
   }
   if (weaponLevels.wave > 0 && waveClock <= 0) {
     fireWave();
-    waveClock = Math.max(1.4, 3.4 - weaponLevels.wave * 0.22) * stats.fireRate;
+    waveClock = getWeaponTuning('wave', weaponLevels.wave, stats.fireRate).cooldown;
   }
 
   if (spawnClock <= 0) {
@@ -788,20 +856,49 @@ function update(dt: number) {
 function draw() {
   ctx.save();
   if (screenShake > 0) ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
-  const floor = ctx.createRadialGradient(width * 0.5, height * 0.5, 40, width * 0.5, height * 0.5, Math.max(width, height) * 0.72);
-  floor.addColorStop(0, '#1b2a42');
-  floor.addColorStop(0.42, '#111827');
-  floor.addColorStop(1, '#070b14');
+  const floor = ctx.createRadialGradient(width * 0.46, height * 0.44, 8, width * 0.5, height * 0.5, Math.max(width, height) * 0.78);
+  floor.addColorStop(0, '#28313a');
+  floor.addColorStop(0.35, '#1a2229');
+  floor.addColorStop(0.72, '#11171d');
+  floor.addColorStop(1, '#080d12');
   ctx.fillStyle = floor;
   ctx.fillRect(-20, -20, width + 40, height + 40);
 
-  ctx.strokeStyle = 'rgba(148,163,184,.055)';
+  const floorCenterX = width * 0.5;
+  const floorCenterY = height * 0.5;
+  ctx.save();
+  ctx.translate(floorCenterX, floorCenterY);
+  ctx.rotate(-0.12);
+  ctx.strokeStyle = 'rgba(181,153,103,.075)';
   ctx.lineWidth = 1;
-  for (let x = 0; x < width; x += 51) {
-    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+  for (const radius of [124, 188, 274, 382]) {
+    for (let segment = 0; segment < 4; segment++) {
+      const start = segment * Math.PI / 2 + 0.12;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, start, start + 0.82);
+      ctx.stroke();
+    }
   }
-  for (let y = 0; y < height; y += 51) {
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+  ctx.strokeStyle = 'rgba(189,197,186,.045)';
+  for (let index = 0; index < 18; index++) {
+    const angle = index * Math.PI * 2 / 18 + 0.08;
+    const inner = 192 + seeded(index, 6) * 28;
+    const outer = 310 + seeded(index, 7) * 170;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
+    ctx.lineTo(Math.cos(angle + (seeded(index, 8) - 0.5) * 0.025) * outer, Math.sin(angle) * outer);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  for (let index = 0; index < 42; index++) {
+    const x = seeded(index, 9) * width;
+    const y = (seeded(index, 10) * height + ambientTime * (2 + seeded(index, 11) * 5)) % height;
+    const radius = 0.5 + seeded(index, 12) * 1.1;
+    ctx.fillStyle = `rgba(218,190,137,${0.08 + seeded(index, 13) * 0.12})`;
+    ctx.beginPath();
+    ctx.arc(x + Math.sin(ambientTime * 0.3 + index) * 7, y, radius, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   for (const ruin of ruins) {
@@ -833,6 +930,24 @@ function draw() {
       ctx.fill();
       ctx.stroke();
     }
+    ctx.globalAlpha = 0.34;
+    ctx.strokeStyle = '#c4ad7e';
+    ctx.lineWidth = Math.max(0.7, ruin.size * 0.035);
+    ctx.beginPath();
+    if (ruin.kind === 0) {
+      ctx.moveTo(-ruin.size * 0.22, -ruin.size * 0.31);
+      ctx.lineTo(-ruin.size * 0.06, -ruin.size * 0.02);
+      ctx.lineTo(-ruin.size * 0.2, ruin.size * 0.16);
+      ctx.lineTo(ruin.size * 0.08, ruin.size * 0.39);
+    } else if (ruin.kind === 1) {
+      ctx.moveTo(-ruin.size * 0.28, 0);
+      ctx.lineTo(ruin.size * 0.24, 0);
+      ctx.moveTo(-ruin.size * 0.13, -ruin.size * 0.1);
+      ctx.lineTo(ruin.size * 0.14, -ruin.size * 0.1);
+    } else {
+      ctx.arc(0, 0, ruin.size * 0.16, 0.15, Math.PI * 1.45);
+    }
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -868,15 +983,31 @@ function draw() {
 
   ctx.save();
   ctx.translate(shrineX, shrineY);
-  ctx.strokeStyle = 'rgba(251,191,36,.38)';
+  ctx.strokeStyle = 'rgba(194,154,91,.56)';
   ctx.lineWidth = 3 * WORLD_SCALE;
   ctx.beginPath();
-  ctx.arc(0, 0, (66 + Math.sin(ambientTime * 2) * 4) * WORLD_SCALE, 0, Math.PI * 2);
+  ctx.arc(0, 0, (68 + Math.sin(ambientTime * 2) * 2) * WORLD_SCALE, 0.18, Math.PI * 1.83);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(148,163,184,.3)';
-  ctx.lineWidth = 9 * WORLD_SCALE;
+  ctx.strokeStyle = 'rgba(156,164,154,.25)';
+  ctx.lineWidth = 12 * WORLD_SCALE;
   ctx.beginPath();
-  ctx.arc(0, 0, 49 * WORLD_SCALE, 0, Math.PI * 2);
+  ctx.arc(0, 0, 49 * WORLD_SCALE, 0.1, Math.PI * 1.93);
+  ctx.stroke();
+  for (let mark = 0; mark < 36; mark++) {
+    const angle = mark * Math.PI * 2 / 36;
+    const inner = (mark % 3 === 0 ? 56 : 60) * WORLD_SCALE;
+    const outer = 66 * WORLD_SCALE;
+    ctx.strokeStyle = mark % 3 === 0 ? 'rgba(235,192,117,.64)' : 'rgba(201,184,147,.25)';
+    ctx.lineWidth = (mark % 3 === 0 ? 1.5 : 0.7) * WORLD_SCALE;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
+    ctx.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(225,189,125,.3)';
+  ctx.lineWidth = 1 * WORLD_SCALE;
+  ctx.beginPath();
+  ctx.arc(0, 0, 40 * WORLD_SCALE, 0.25, Math.PI * 1.75);
   ctx.stroke();
   ctx.restore();
 
@@ -891,16 +1022,23 @@ function draw() {
   ctx.save();
   ctx.translate(shrineX, shrineY);
   ctx.scale(WORLD_SCALE, WORLD_SCALE);
-  ctx.fillStyle = '#334155';
+  ctx.fillStyle = '#202a30';
   ctx.beginPath();
-  ctx.moveTo(-38, 22);
-  ctx.lineTo(-27, -15);
-  ctx.lineTo(27, -15);
-  ctx.lineTo(38, 22);
+  ctx.moveTo(-42, 20);
+  ctx.lineTo(-36, -13);
+  ctx.lineTo(-20, -25);
+  ctx.lineTo(20, -25);
+  ctx.lineTo(36, -13);
+  ctx.lineTo(42, 20);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = '#94a3b8';
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#8d8063';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(211,185,132,.36)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-28, 12); ctx.lineTo(-23, -10); ctx.lineTo(0, -18); ctx.lineTo(23, -10); ctx.lineTo(28, 12);
   ctx.stroke();
 
   ctx.fillStyle = '#fde68a';
@@ -925,75 +1063,130 @@ function draw() {
     (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) + touchMove.x,
   );
   ctx.rotate(Number.isFinite(movementAngle) ? movementAngle : 0);
-  ctx.fillStyle = 'rgba(56,189,248,.2)';
+  const idle = Math.sin(ambientTime * 4) * 1.2;
+  ctx.fillStyle = 'rgba(0,0,0,.4)';
   ctx.beginPath();
-  ctx.arc(0, 0, 24 + Math.sin(ambientTime * 5) * 2, 0, Math.PI * 2);
+  ctx.ellipse(0, 19, 17, 7, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#18324a';
+  ctx.fillStyle = 'rgba(218,139,61,.12)';
   ctx.beginPath();
-  ctx.moveTo(-13, 14);
-  ctx.lineTo(-20, 31);
-  ctx.lineTo(20, 31);
-  ctx.lineTo(13, 14);
+  ctx.arc(0, 1, 25 + Math.sin(ambientTime * 3) * 1.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#171d22';
+  ctx.beginPath();
+  ctx.moveTo(-8, -4);
+  ctx.quadraticCurveTo(-14, 8, -19, 27 + idle);
+  ctx.lineTo(-7, 22 + idle * 0.4);
+  ctx.lineTo(0, 27 + idle);
+  ctx.lineTo(8, 21 + idle * 0.4);
+  ctx.lineTo(20, 27 + idle);
+  ctx.quadraticCurveTo(14, 7, 8, -5);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#dbeafe';
-  ctx.beginPath();
-  ctx.arc(0, -5, 11, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#7dd3fc';
-  ctx.beginPath();
-  ctx.moveTo(-14, 0);
-  ctx.quadraticCurveTo(0, 10, 14, 0);
-  ctx.lineTo(11, 20);
-  ctx.quadraticCurveTo(0, 26, -11, 20);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#38bdf8';
-  ctx.beginPath();
-  ctx.arc(0, -13, 5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#bae6fd';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(8, 3);
-  ctx.lineTo(28, -3);
+  ctx.strokeStyle = '#74664c';
+  ctx.lineWidth = 1.5;
   ctx.stroke();
+  ctx.fillStyle = '#6f4930';
+  ctx.beginPath();
+  ctx.moveTo(-9, -6);
+  ctx.quadraticCurveTo(-13, -20, 0, -23);
+  ctx.quadraticCurveTo(13, -20, 10, -5);
+  ctx.lineTo(6, 4);
+  ctx.lineTo(-7, 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#b28a54';
+  ctx.lineWidth = 1.3;
+  ctx.stroke();
+  ctx.fillStyle = '#171513';
+  ctx.beginPath();
+  ctx.ellipse(0, -10, 7.3, 8.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e5a84b';
+  ctx.beginPath();
+  ctx.ellipse(2, -10, 2.2, 4.1, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#d0b584';
+  ctx.beginPath();
+  ctx.moveTo(-9, 3); ctx.lineTo(-5, 16); ctx.lineTo(7, 16); ctx.lineTo(10, 3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#b69b68';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(9, 2);
+  ctx.lineTo(16, 5);
+  ctx.lineTo(18, 12);
+  ctx.stroke();
+  ctx.fillStyle = '#38281b';
+  ctx.fillRect(14, 10, 9, 12);
+  ctx.strokeStyle = '#c99b54';
+  ctx.lineWidth = 1.6;
+  ctx.strokeRect(14, 10, 9, 12);
+  const lanternGlow = ctx.createRadialGradient(18.5, 15, 1, 18.5, 15, 18);
+  lanternGlow.addColorStop(0, 'rgba(255,230,151,.95)');
+  lanternGlow.addColorStop(0.22, 'rgba(235,151,64,.55)');
+  lanternGlow.addColorStop(1, 'rgba(235,151,64,0)');
+  ctx.fillStyle = lanternGlow;
+  ctx.beginPath();
+  ctx.arc(18.5, 15, 18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff0b1';
+  ctx.beginPath();
+  ctx.ellipse(18.5, 15.5, 2, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 
   for (const enemy of enemies) {
     ctx.save();
     ctx.translate(enemy.x, enemy.y);
-    const wobble = Math.sin(ambientTime * 4 + enemy.seed) * 3;
+    const wobble = Math.sin(ambientTime * 3.2 + enemy.seed) * 2;
     ctx.fillStyle = 'rgba(3,7,18,.42)';
     ctx.beginPath();
-    ctx.ellipse(0, enemy.radius * 0.82, enemy.radius * 0.9, enemy.radius * 0.35, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, enemy.radius * 0.92, enemy.radius * 0.88, enemy.radius * 0.3, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#7c3aed';
-    ctx.lineWidth = Math.max(2, enemy.radius * 0.16);
+    ctx.strokeStyle = 'rgba(137,91,67,.8)';
+    ctx.lineWidth = Math.max(1.2, enemy.radius * 0.12);
     ctx.lineCap = 'round';
-    for (let i = -2; i <= 2; i++) {
+    for (let i = -1; i <= 1; i++) {
       ctx.beginPath();
-      ctx.moveTo(i * enemy.radius * 0.28, enemy.radius * 0.2);
-      ctx.quadraticCurveTo(i * enemy.radius * 0.48 + wobble, enemy.radius * 0.8, i * enemy.radius * 0.32, enemy.radius * 1.35);
+      ctx.moveTo(i * enemy.radius * 0.42, enemy.radius * 0.1);
+      ctx.quadraticCurveTo(i * enemy.radius * 0.65 + wobble, enemy.radius * 0.75, i * enemy.radius * 0.4, enemy.radius * 1.28);
       ctx.stroke();
     }
-    ctx.fillStyle = '#4c1d95';
+    ctx.fillStyle = '#211b20';
     ctx.beginPath();
-    ctx.moveTo(-enemy.radius * 0.9, enemy.radius * 0.45);
-    ctx.quadraticCurveTo(-enemy.radius, -enemy.radius * 0.45, 0, -enemy.radius);
-    ctx.quadraticCurveTo(enemy.radius, -enemy.radius * 0.45, enemy.radius * 0.9, enemy.radius * 0.45);
+    ctx.moveTo(-enemy.radius * 0.88, enemy.radius * 0.38);
+    ctx.quadraticCurveTo(-enemy.radius * 1.08, -enemy.radius * 0.18, -enemy.radius * 0.55, -enemy.radius * 0.72);
+    ctx.lineTo(-enemy.radius * 0.12, -enemy.radius * 1.02);
+    ctx.lineTo(enemy.radius * 0.18, -enemy.radius * 0.68);
+    ctx.quadraticCurveTo(enemy.radius * 0.88, -enemy.radius * 0.76, enemy.radius * 0.95, 0);
+    ctx.quadraticCurveTo(enemy.radius * 0.9, enemy.radius * 0.35, enemy.radius * 0.58, enemy.radius * 0.55);
+    ctx.lineTo(enemy.radius * 0.34, enemy.radius * 0.33);
+    ctx.lineTo(enemy.radius * 0.12, enemy.radius * 0.68);
+    ctx.lineTo(-enemy.radius * 0.14, enemy.radius * 0.42);
+    ctx.lineTo(-enemy.radius * 0.48, enemy.radius * 0.72);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#c084fc';
+    ctx.strokeStyle = '#806b56';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(202,174,130,.42)';
+    ctx.lineWidth = 0.8;
     ctx.beginPath();
-    ctx.arc(-enemy.radius * 0.28, -enemy.radius * 0.28, enemy.radius * 0.1, 0, Math.PI * 2);
-    ctx.arc(enemy.radius * 0.28, -enemy.radius * 0.28, enemy.radius * 0.1, 0, Math.PI * 2);
+    ctx.moveTo(-enemy.radius * 0.48, -enemy.radius * 0.56);
+    ctx.lineTo(-enemy.radius * 0.16, -enemy.radius * 0.16);
+    ctx.lineTo(enemy.radius * 0.12, -enemy.radius * 0.4);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(225,142,67,.75)';
+    ctx.beginPath();
+    ctx.moveTo(-enemy.radius * 0.43, -enemy.radius * 0.16);
+    ctx.quadraticCurveTo(0, -enemy.radius * 0.42, enemy.radius * 0.46, -enemy.radius * 0.1);
+    ctx.quadraticCurveTo(0, enemy.radius * 0.02, -enemy.radius * 0.43, -enemy.radius * 0.16);
     ctx.fill();
-    ctx.fillStyle = '#ede9fe';
+    ctx.fillStyle = '#f5d399';
     ctx.beginPath();
-    ctx.arc(-enemy.radius * 0.28, -enemy.radius * 0.28, 1.5 * WORLD_SCALE, 0, Math.PI * 2);
-    ctx.arc(enemy.radius * 0.28, -enemy.radius * 0.28, 1.5 * WORLD_SCALE, 0, Math.PI * 2);
+    ctx.ellipse(enemy.radius * 0.04, -enemy.radius * 0.17, enemy.radius * 0.09, enemy.radius * 0.15, 0, 0, Math.PI * 2);
     ctx.fill();
     if (enemy.health < 18 + wave * 5) {
       const maxHealth = 18 + wave * 5 + 7;
@@ -1135,6 +1328,12 @@ window.addEventListener('keydown', (event) => {
 });
 window.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()));
 window.addEventListener('blur', () => keys.clear());
+
+soundToggle.addEventListener('click', () => {
+  soundEnabled = !soundEnabled;
+  updateSoundToggle();
+  if (soundEnabled) unlockAudio();
+});
 
 joystick.addEventListener('pointerdown', (event) => {
   joystick.setPointerCapture(event.pointerId);

@@ -27,12 +27,52 @@ export interface Upgrade {
   description: string;
 }
 
+export interface WeaponTuning {
+  cooldown: number;
+  damageMultiplier: number;
+  projectileSizeBonus: number;
+  extraTargets: number;
+  rangeBonus: number;
+  radiusBonus: number;
+  durationBonus: number;
+  spreadBonus: number;
+}
+
+const WEAPON_GROWTH: Record<WeaponId, Omit<WeaponTuning, 'cooldown' | 'damageMultiplier'> & { damagePerLevel: number }> = {
+  ember: { damagePerLevel: 0.18, projectileSizeBonus: 0.8, extraTargets: 0, rangeBonus: 0, radiusBonus: 0, durationBonus: 0, spreadBonus: 0 },
+  lightning: { damagePerLevel: 0.22, projectileSizeBonus: 0, extraTargets: 1, rangeBonus: 0, radiusBonus: 0, durationBonus: 0, spreadBonus: 0 },
+  laser: { damagePerLevel: 0.25, projectileSizeBonus: 0, extraTargets: 0, rangeBonus: 65, radiusBonus: 0, durationBonus: 0, spreadBonus: 0 },
+  explosion: { damagePerLevel: 0.24, projectileSizeBonus: 0, extraTargets: 0, rangeBonus: 0, radiusBonus: 10, durationBonus: 0, spreadBonus: 0 },
+  blackhole: { damagePerLevel: 0.22, projectileSizeBonus: 0, extraTargets: 0, rangeBonus: 0, radiusBonus: 12, durationBonus: 0.1, spreadBonus: 0 },
+  wave: { damagePerLevel: 0.2, projectileSizeBonus: 0, extraTargets: 0, rangeBonus: 60, radiusBonus: 0, durationBonus: 0, spreadBonus: 5 * Math.PI / 180 },
+};
+
 export function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
 export function getBasicShotCooldown(fireRate: number): number {
-  return fireRate / 2;
+  return getWeaponCooldown(1, fireRate);
+}
+
+export function getWeaponCooldown(level: number, fireRate = 1.1): number {
+  const clampedLevel = Math.floor(clamp(level, 1, MAX_SKILL_LEVEL));
+  return 0.5 * (fireRate / 1.1) * 0.93 ** (clampedLevel - 1);
+}
+
+export function getWeaponTuning(id: WeaponId, level: number, fireRate = 1.1): WeaponTuning {
+  const steps = Math.floor(clamp(level, 1, MAX_SKILL_LEVEL)) - 1;
+  const growth = WEAPON_GROWTH[id];
+  return {
+    cooldown: getWeaponCooldown(level, fireRate),
+    damageMultiplier: 1 + steps * growth.damagePerLevel,
+    projectileSizeBonus: steps * growth.projectileSizeBonus,
+    extraTargets: steps * growth.extraTargets,
+    rangeBonus: steps * growth.rangeBonus,
+    radiusBonus: steps * growth.radiusBonus,
+    durationBonus: steps * growth.durationBonus,
+    spreadBonus: steps * growth.spreadBonus,
+  };
 }
 
 export function getUpgradeOptions(wave: number, progress: UpgradeProgress = {
@@ -46,7 +86,7 @@ export function getUpgradeOptions(wave: number, progress: UpgradeProgress = {
     { id: 'fireRate', name: '빠른 손짓', description: '공격 속도가 18% 증가합니다.' },
     { id: 'speed', name: '바람의 자취', description: '이동 속도가 18 증가합니다.' },
     { id: 'firePower', name: '확산 불씨', description: '발사체 크기가 증가합니다.' },
-    { id: 'ember', name: progress.weaponLevels.ember ? '불씨 탄환 강화' : '불씨 탄환', description: progress.weaponLevels.ember ? '탄환 피해가 레벨당 15% 증가합니다.' : '자동 조준하는 기본 탄환을 해금합니다.' },
+    { id: 'ember', name: progress.weaponLevels.ember ? '불씨 탄환 강화' : '불씨 탄환', description: progress.weaponLevels.ember ? '탄환 피해와 크기가 증가하고 공격 간격이 짧아집니다.' : '자동 조준하는 기본 탄환을 해금합니다.' },
     { id: 'lightning', name: progress.weaponLevels.lightning ? '연쇄 번개 강화' : '폭풍의 사슬', description: progress.weaponLevels.lightning ? '번개 피해와 연쇄 타격 수가 증가합니다.' : '적을 타격하고 가까운 적에게 번집니다.' },
     { id: 'laser', name: progress.weaponLevels.laser ? '심판 광선 강화' : '새벽의 광선', description: progress.weaponLevels.laser ? '레이저 피해와 사거리가 증가합니다.' : '일직선의 적을 관통하는 레이저를 해금합니다.' },
     { id: 'explosion', name: progress.weaponLevels.explosion ? '잿불 폭발 강화' : '잿불 폭탄', description: progress.weaponLevels.explosion ? '폭발 피해와 범위가 증가합니다.' : '주변 적에게 피해를 주는 폭탄을 해금합니다.' },

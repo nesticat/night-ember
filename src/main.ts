@@ -1,5 +1,5 @@
 import './style.css';
-import { applyUpgrade, clamp, getWeaponTuning, getUpgradeOptions, MAX_SKILL_LEVEL, WAVE_DURATION, type Stats, type StatUpgradeLevels, type UpgradeId, type WeaponId, type WeaponLevels } from './game';
+import { applyUpgrade, clamp, DEFAULT_DIFFICULTY, DIFFICULTIES, getEnemySpawnInterval, getWeaponTuning, getUpgradeOptions, MAX_SKILL_LEVEL, UPGRADE_CHOICE_COUNT, WAVE_DURATION, type DifficultyId, type Stats, type StatUpgradeLevels, type UpgradeId, type WeaponId, type WeaponLevels } from './game';
 
 type Point = { x: number; y: number };
 type Enemy = Point & { radius: number; health: number; speed: number; seed: number };
@@ -21,6 +21,7 @@ const STARTER_WEAPONS: Array<{ id: WeaponId; name: string; description: string }
   { id: 'blackhole', name: '심연의 소용돌이', description: '명중 위치에 지속 피해 장판 생성' },
   { id: 'wave', name: '파동술', description: '전방의 넓은 범위를 한 번에 공격' },
 ];
+const DIFFICULTY_OPTIONS: DifficultyId[] = ['low', 'medium', 'high'];
 
 const TECH_TREE: Array<{ name: string; stages: string[] }> = [
   { name: '불씨 탄환', stages: ['자동 조준 탄환 해금', '피해 +18% · 탄환 크기 증가 · 간격 -7%', '피해 +18% · 탄환 크기 증가 · 간격 -7%', '피해 +18% · 탄환 크기 증가 · 간격 -7%', '피해 +18% · 탄환 크기 증가 · 간격 -7%'] },
@@ -47,6 +48,7 @@ app.innerHTML = `
         <div class="hud-pill" id="health">진지 100</div>
         <div class="hud-pill" id="wave">웨이브 1</div>
         <div class="hud-pill" id="score">잔불 0</div>
+        <div class="hud-pill" id="difficulty">난이도 하</div>
       </div>
       <div class="hud-tools">
         <button class="sound-toggle" id="sound-toggle" aria-pressed="true" aria-label="효과음 켜짐">♫ 효과음</button>
@@ -66,6 +68,7 @@ const canvas = document.querySelector<HTMLCanvasElement>('canvas')!;
 const ctx = canvas.getContext('2d')!;
 const healthElement = document.querySelector<HTMLElement>('#health')!;
 const waveElement = document.querySelector<HTMLElement>('#wave')!;
+const difficultyElement = document.querySelector<HTMLElement>('#difficulty')!;
 const timerElement = document.querySelector<HTMLElement>('#timer')!;
 const scoreElement = document.querySelector<HTMLElement>('#score')!;
 const weaponsElement = document.querySelector<HTMLElement>('#weapons')!;
@@ -105,6 +108,7 @@ let chainLevel = 0;
 let blastRadiusLevel = 0;
 let lastSkillMarkup = '';
 let selectedStartingWeapon: WeaponId = 'ember';
+let selectedDifficulty: DifficultyId = DEFAULT_DIFFICULTY;
 let enemies: Enemy[] = [];
 let shots: Shot[] = [];
 let particles: Particle[] = [];
@@ -162,6 +166,10 @@ function showOverlay(html: string) {
   return overlay;
 }
 
+function isDifficultyId(value: unknown): value is DifficultyId {
+  return typeof value === 'string' && Object.hasOwn(DIFFICULTIES, value);
+}
+
 function showTitle() {
   const saved = localStorage.getItem('night-ember-save');
   const overlay = showOverlay(`
@@ -180,8 +188,19 @@ function showTitle() {
           `).join('')}
         </div>
       </section>
+      <section class="difficulty-picker" aria-labelledby="difficulty-title">
+        <h2 id="difficulty-title">난이도 선택</h2>
+        <div class="difficulty-grid">
+          ${DIFFICULTY_OPTIONS.map((difficulty) => `
+            <button class="difficulty-button${selectedDifficulty === difficulty ? ' selected' : ''}" data-difficulty="${difficulty}" aria-pressed="${selectedDifficulty === difficulty}">
+              <strong>${DIFFICULTIES[difficulty].label}</strong>
+              <span>${DIFFICULTIES[difficulty].description}</span>
+            </button>
+          `).join('')}
+        </div>
+      </section>
       <div class="main-actions">
-        <button id="start">이 무기로 시작</button>
+        <button id="start">이 무기·난이도로 시작</button>
         ${saved ? '<button id="continue">이어하기</button>' : ''}
         <button id="tech-tree">기술 단계도</button>
       </div>
@@ -198,7 +217,7 @@ function showTitle() {
           </div>
           <div class="guide-item">
             <strong>웨이브 강화</strong>
-            <span>10초 웨이브를 버티면 3가지 강화 중 하나를 고릅니다. 번개·레이저·폭탄·블랙홀·파동을 해금할 수 있습니다.</span>
+            <span>10초 웨이브를 버티면 5가지 강화 중 2개를 고릅니다. 번개·레이저·폭탄·블랙홀·파동을 해금할 수 있습니다.</span>
           </div>
           <div class="guide-item ember-note">
             <strong>잔불이란?</strong>
@@ -219,7 +238,19 @@ function showTitle() {
       }
     });
   }
-  overlay.querySelector('#start')?.addEventListener('click', () => startGame(false, selectedStartingWeapon));
+  for (const button of overlay.querySelectorAll<HTMLButtonElement>('[data-difficulty]')) {
+    button.addEventListener('click', () => {
+      const difficulty = button.dataset.difficulty;
+      if (!isDifficultyId(difficulty)) return;
+      selectedDifficulty = difficulty;
+      for (const option of overlay.querySelectorAll<HTMLButtonElement>('[data-difficulty]')) {
+        const selected = option === button;
+        option.classList.toggle('selected', selected);
+        option.setAttribute('aria-pressed', String(selected));
+      }
+    });
+  }
+  overlay.querySelector('#start')?.addEventListener('click', () => startGame(false, selectedStartingWeapon, selectedDifficulty));
   overlay.querySelector('#continue')?.addEventListener('click', () => startGame(true));
   overlay.querySelector('#tech-tree')?.addEventListener('click', showTechnologyMap);
 }
@@ -245,7 +276,7 @@ function showTechnologyMap() {
   overlay.querySelector('#back-to-title')?.addEventListener('click', showTitle);
 }
 
-function startGame(loadSave: boolean, startingWeapon = selectedStartingWeapon) {
+function startGame(loadSave: boolean, startingWeapon = selectedStartingWeapon, difficulty = selectedDifficulty) {
   unlockAudio();
   Object.assign(stats, { damage: 1, fireRate: 1.1, speed: 175, firePower: 1 });
   Object.assign(statUpgradeLevels, { damage: 0, fireRate: 0, speed: 0, firePower: 0 });
@@ -260,6 +291,7 @@ function startGame(loadSave: boolean, startingWeapon = selectedStartingWeapon) {
       shrineHealth = Number(save.shrineHealth) || 100;
       const savedWeapon = STARTER_WEAPONS.find((weapon) => weapon.id === save.startingWeapon);
       selectedStartingWeapon = savedWeapon?.id ?? 'ember';
+      selectedDifficulty = isDifficultyId(save.difficulty) ? save.difficulty : DEFAULT_DIFFICULTY;
       if (save.stats && typeof save.stats === 'object') {
         for (const key of ['damage', 'fireRate', 'speed', 'firePower'] as const) {
           if (Number.isFinite(save.stats[key]) && save.stats[key] > 0) stats[key] = save.stats[key];
@@ -284,12 +316,14 @@ function startGame(loadSave: boolean, startingWeapon = selectedStartingWeapon) {
       wave = 1;
       score = 0;
       shrineHealth = 100;
+      selectedDifficulty = DEFAULT_DIFFICULTY;
     }
   } else {
     wave = 1;
     score = 0;
     shrineHealth = 100;
     selectedStartingWeapon = startingWeapon;
+    selectedDifficulty = difficulty;
     weaponLevels[selectedStartingWeapon] = 1;
   }
   waveTime = WAVE_DURATION;
@@ -313,6 +347,7 @@ function saveGame() {
     score,
     shrineHealth,
     startingWeapon: selectedStartingWeapon,
+    difficulty: selectedDifficulty,
     stats,
     statUpgradeLevels,
     weaponLevels,
@@ -330,8 +365,10 @@ function spawnEnemy() {
   if (side === 1) { x = width + margin; y = Math.random() * height; }
   if (side === 2) { x = Math.random() * width; y = height + margin; }
   if (side === 3) { x = -margin; y = Math.random() * height; }
-  const health = 18 + wave * 5 + Math.floor(Math.random() * 8);
-  enemies.push({ x, y, radius: (11 + Math.random() * 5) * WORLD_SCALE, health, speed: 38 + wave * 3 + Math.random() * 24, seed: Math.random() * 6.28 });
+  const difficultySettings = DIFFICULTIES[selectedDifficulty];
+  const health = Math.round((18 + wave * 5 + Math.floor(Math.random() * 8)) * difficultySettings.enemyHealth);
+  const speed = (38 + wave * 3 + Math.random() * 24) * difficultySettings.enemySpeed;
+  enemies.push({ x, y, radius: (11 + Math.random() * 5) * WORLD_SCALE, health, speed, seed: Math.random() * 6.28 });
 }
 
 function burst(x: number, y: number, color: string, amount: number, speed = 80) {
@@ -597,23 +634,53 @@ function explode(x: number, y: number, damage: number) {
 function showUpgrade() {
   paused = true;
   const options = getUpgradeOptions(wave, { weaponLevels, statUpgradeLevels, chainLevel, blastRadiusLevel });
+  const selectionLimit = Math.min(2, options.length);
   const overlay = showOverlay(`
-    <section class="panel">
+    <section class="panel upgrade-panel">
       <h2>불꽃을 강화하세요</h2>
-      <p>웨이브 ${wave}의 흔적이 남았습니다.</p>
+      <p>웨이브 ${wave} 종료 · ${options.length}개 중 ${selectionLimit}개를 선택하세요.</p>
+      <p class="selection-count" id="selection-count" aria-live="polite">선택 ${0} / ${selectionLimit}</p>
       <div class="cards">
         ${options.map((option) => `
-          <button class="upgrade-card upgrade-${option.id.toLowerCase()}" data-upgrade="${option.id}">
+          <button class="upgrade-card upgrade-${option.id.toLowerCase()}" data-upgrade="${option.id}" aria-pressed="false">
             <strong>${option.name}</strong>
             <span>${option.description}</span>
           </button>
         `).join('')}
       </div>
+      <div class="main-actions">
+        <button id="apply-upgrades" disabled>강화 선택 완료 (${selectionLimit}개)</button>
+      </div>
     </section>
   `);
-  for (const button of overlay.querySelectorAll<HTMLButtonElement>('[data-upgrade]')) {
+  const selectedIds = new Set<UpgradeId>();
+  const selectionCount = overlay.querySelector<HTMLElement>('#selection-count')!;
+  const confirmButton = overlay.querySelector<HTMLButtonElement>('#apply-upgrades')!;
+  const choiceButtons = Array.from(overlay.querySelectorAll<HTMLButtonElement>('[data-upgrade]'));
+  const updateSelectionState = () => {
+    selectionCount.textContent = `선택 ${selectedIds.size} / ${selectionLimit}`;
+    confirmButton.disabled = selectedIds.size !== selectionLimit;
+    for (const button of choiceButtons) {
+      const selected = selectedIds.has(button.dataset.upgrade as UpgradeId);
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+      button.disabled = selectedIds.size === selectionLimit && !selected;
+    }
+  };
+  for (const button of choiceButtons) {
     button.addEventListener('click', () => {
       const id = button.dataset.upgrade as UpgradeId;
+      if (selectedIds.has(id)) {
+        selectedIds.delete(id);
+      } else if (selectedIds.size < selectionLimit) {
+        selectedIds.add(id);
+      }
+      updateSelectionState();
+    });
+  }
+  confirmButton.addEventListener('click', () => {
+    if (selectedIds.size !== selectionLimit) return;
+    for (const id of selectedIds) {
       if (id === 'ember' || id === 'lightning' || id === 'laser' || id === 'explosion' || id === 'blackhole' || id === 'wave') {
         weaponLevels[id] = Math.min(MAX_SKILL_LEVEL, weaponLevels[id] + 1);
       } else if (id === 'chain') {
@@ -626,15 +693,15 @@ function showUpgrade() {
         Object.assign(stats, applyUpgrade(stats, id));
         statUpgradeLevels[id] = Math.min(MAX_SKILL_LEVEL, statUpgradeLevels[id] + 1);
       }
-      waveTime = WAVE_DURATION;
-      enemies = [];
-      shots = [];
-      overlay.remove();
-      paused = false;
-      saveGame();
-      updateHud();
-    });
-  }
+    }
+    waveTime = WAVE_DURATION;
+    enemies = [];
+    shots = [];
+    overlay.remove();
+    paused = false;
+    saveGame();
+    updateHud();
+  });
 }
 
 function endGame() {
@@ -657,6 +724,7 @@ function endGame() {
 function updateHud() {
   healthElement.textContent = `진지 ${Math.ceil(shrineHealth)}`;
   waveElement.textContent = `웨이브 ${wave}`;
+  difficultyElement.textContent = `난이도 ${DIFFICULTIES[selectedDifficulty].label}`;
   timerElement.textContent = `00:${Math.ceil(waveTime).toString().padStart(2, '0')}`;
   scoreElement.textContent = `잔불 ${score}`;
   const activeWeapons = [
@@ -743,7 +811,7 @@ function update(dt: number) {
 
   if (spawnClock <= 0) {
     spawnEnemy();
-    spawnClock = Math.max(0.16, 0.72 - wave * 0.035);
+    spawnClock = getEnemySpawnInterval(wave, selectedDifficulty);
   }
 
   for (const shot of shots) {
@@ -821,7 +889,7 @@ function update(dt: number) {
     const dxShrine = shrineX - enemy.x;
     const dyShrine = shrineY - enemy.y;
     if (Math.hypot(dxShrine, dyShrine) < 58 * WORLD_SCALE + enemy.radius) {
-      shrineHealth -= enemy.radius * 0.75 * dt;
+      shrineHealth -= enemy.radius * 0.75 * DIFFICULTIES[selectedDifficulty].shrineDamage * dt;
       enemy.health = 0;
       screenShake = 8;
       burst(enemy.x, enemy.y, '#fb7185', 18, 120);

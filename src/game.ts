@@ -7,12 +7,27 @@ export interface Stats {
 
 export type StatUpgradeId = 'damage' | 'fireRate' | 'speed' | 'firePower';
 export type WeaponId = 'ember' | 'lightning' | 'laser' | 'explosion' | 'blackhole' | 'wave';
+export type DifficultyId = 'low' | 'medium' | 'high';
 export type UpgradeId = StatUpgradeId | WeaponId | 'chain' | 'blastRadius' | 'continue';
 export type WeaponLevels = Record<WeaponId, number>;
 export type StatUpgradeLevels = Record<StatUpgradeId, number>;
 
 export const WAVE_DURATION = 10;
 export const MAX_SKILL_LEVEL = 5;
+export const UPGRADE_CHOICE_COUNT = 5;
+export const DEFAULT_DIFFICULTY: DifficultyId = 'low';
+export const DIFFICULTIES: Record<DifficultyId, {
+  label: string;
+  description: string;
+  enemyHealth: number;
+  enemySpeed: number;
+  spawnInterval: number;
+  shrineDamage: number;
+}> = {
+  low: { label: '하', description: '기존 적 능력치 · 출현 수 2배', enemyHealth: 1, enemySpeed: 1, spawnInterval: 1, shrineDamage: 1 },
+  medium: { label: '중', description: '적 체력·속도·출현 빈도 증가', enemyHealth: 1.3, enemySpeed: 1.12, spawnInterval: 0.9, shrineDamage: 1.2 },
+  high: { label: '상', description: '강한 적이 더 자주 몰려옵니다', enemyHealth: 1.65, enemySpeed: 1.25, spawnInterval: 0.78, shrineDamage: 1.45 },
+};
 
 export interface UpgradeProgress {
   weaponLevels: WeaponLevels;
@@ -75,12 +90,16 @@ export function getWeaponTuning(id: WeaponId, level: number, fireRate = 1.1): We
   };
 }
 
+export function getEnemySpawnInterval(wave: number, difficulty: DifficultyId): number {
+  return Math.max(0.08, (0.72 - wave * 0.035) * 0.5 * DIFFICULTIES[difficulty].spawnInterval);
+}
+
 export function getUpgradeOptions(wave: number, progress: UpgradeProgress = {
   weaponLevels: { ember: 0, lightning: 0, laser: 0, explosion: 0, blackhole: 0, wave: 0 },
   statUpgradeLevels: { damage: 0, fireRate: 0, speed: 0, firePower: 0 },
   chainLevel: 0,
   blastRadiusLevel: 0,
-}): Upgrade[] {
+}, choiceCount = UPGRADE_CHOICE_COUNT): Upgrade[] {
   const options: Upgrade[] = [
     { id: 'damage', name: '달궈진 불꽃', description: '공격 피해가 25% 증가합니다.' },
     { id: 'fireRate', name: '빠른 손짓', description: '공격 속도가 18% 증가합니다.' },
@@ -108,9 +127,9 @@ export function getUpgradeOptions(wave: number, progress: UpgradeProgress = {
   if (available.length === 0) {
     return [{ id: 'continue', name: '모든 기술 완성', description: '모든 기술이 최대 레벨입니다. 다음 웨이브로 진행합니다.' }];
   }
-  if (available.length <= 3) return available;
+  if (available.length <= choiceCount) return available;
   const offset = (wave * 3) % available.length;
-  return [available[offset], available[(offset + 1) % available.length], available[(offset + 2) % available.length]];
+  return Array.from({ length: choiceCount }, (_, index) => available[(offset + index) % available.length]);
 }
 
 export function applyUpgrade(stats: Stats, id: StatUpgradeId): Stats {

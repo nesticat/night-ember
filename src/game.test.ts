@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clamp, getBasicShotCooldown, getWeaponCooldown, getWeaponTuning, getUpgradeOptions, WAVE_DURATION, MAX_SKILL_LEVEL, applyUpgrade, type UpgradeProgress, type WeaponId } from './game';
+import { clamp, DEFAULT_DIFFICULTY, DIFFICULTIES, getBasicShotCooldown, getEnemySpawnInterval, getWeaponTuning, getUpgradeOptions, UPGRADE_CHOICE_COUNT, WAVE_DURATION, MAX_SKILL_LEVEL, applyUpgrade, type UpgradeProgress, type WeaponId } from './game';
 
 describe('game helpers', () => {
   it('clamps values to bounds', () => {
@@ -33,8 +33,22 @@ describe('game helpers', () => {
     expect(WAVE_DURATION).toBe(10);
   });
 
-  it('returns three upgrade options', () => {
-    expect(getUpgradeOptions(1)).toHaveLength(3);
+  it('returns five distinct upgrade options', () => {
+    const options = getUpgradeOptions(1);
+    expect(UPGRADE_CHOICE_COUNT).toBe(5);
+    expect(options).toHaveLength(5);
+    expect(new Set(options.map((option) => option.id)).size).toBe(5);
+  });
+
+  it('uses the existing balance as low difficulty and scales higher difficulties', () => {
+    expect(DEFAULT_DIFFICULTY).toBe('low');
+    expect(DIFFICULTIES.low.enemyHealth).toBe(1);
+    expect(DIFFICULTIES.low.enemySpeed).toBe(1);
+    expect(DIFFICULTIES.medium.enemyHealth).toBeGreaterThan(DIFFICULTIES.low.enemyHealth);
+    expect(DIFFICULTIES.high.spawnInterval).toBeLessThan(DIFFICULTIES.medium.spawnInterval);
+    expect(DIFFICULTIES.high.shrineDamage).toBeGreaterThan(DIFFICULTIES.medium.shrineDamage);
+    expect(getEnemySpawnInterval(1, DEFAULT_DIFFICULTY)).toBeCloseTo((0.72 - 0.035) / 2);
+    expect(getEnemySpawnInterval(1, 'high')).toBeLessThan(getEnemySpawnInterval(1, 'low'));
   });
 
   it('offers distinct weapon choices and describes unlocked upgrades', () => {
@@ -45,7 +59,7 @@ describe('game helpers', () => {
       blastRadiusLevel: 0,
     };
     const options = getUpgradeOptions(4, progress);
-    expect(new Set(options.map((option) => option.id)).size).toBe(3);
+    expect(new Set(options.map((option) => option.id)).size).toBe(UPGRADE_CHOICE_COUNT);
     const lightningUpgrade = Array.from({ length: 12 }, (_, index) => getUpgradeOptions(index + 1, progress))
       .flat()
       .find((option) => option.id === 'lightning');
@@ -69,6 +83,16 @@ describe('game helpers', () => {
     expect(getUpgradeOptions(1, progress)).toEqual([
       { id: 'continue', name: '모든 기술 완성', description: '모든 기술이 최대 레벨입니다. 다음 웨이브로 진행합니다.' },
     ]);
+  });
+
+  it('returns the remaining choices when fewer than five upgrades are available', () => {
+    const progress: UpgradeProgress = {
+      weaponLevels: { ember: MAX_SKILL_LEVEL - 1, lightning: MAX_SKILL_LEVEL, laser: MAX_SKILL_LEVEL, explosion: MAX_SKILL_LEVEL, blackhole: MAX_SKILL_LEVEL, wave: MAX_SKILL_LEVEL },
+      statUpgradeLevels: { damage: MAX_SKILL_LEVEL, fireRate: MAX_SKILL_LEVEL, speed: MAX_SKILL_LEVEL, firePower: MAX_SKILL_LEVEL },
+      chainLevel: MAX_SKILL_LEVEL,
+      blastRadiusLevel: MAX_SKILL_LEVEL,
+    };
+    expect(getUpgradeOptions(1, progress).map((option) => option.id)).toEqual(['ember']);
   });
 
   it('applies selected upgrades', () => {

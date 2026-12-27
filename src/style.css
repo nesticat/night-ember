@@ -147,6 +147,23 @@ button:focus-visible { outline: 2px solid #e3bd75; outline-offset: 3px; }
   box-shadow: inset 0 0 0 1px rgba(230,197,126,.13), 0 8px 18px rgba(0,0,0,.25);
 }
 .starter-button.selected strong { color: #ecd39b; }
+.difficulty-picker { margin: 0 0 12px; text-align: left; }
+.difficulty-picker h2 { margin: 0 0 7px; color: #d7bd85; font-size: 15px; }
+.difficulty-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.difficulty-button {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 8px 10px;
+  text-align: left;
+  border-color: rgba(181,157,111,.3);
+  background: rgba(18,26,25,.75);
+}
+.difficulty-button strong { color: #ddd5c4; font-family: Georgia, serif; font-size: 14px; }
+.difficulty-button span { color: #a4a69d; font-size: 10px; line-height: 1.35; font-weight: 400; }
+.difficulty-button.selected { border-color: #d7b76e; background: linear-gradient(145deg,rgba(111,77,42,.5),rgba(25,32,29,.92)); }
+.difficulty-button.selected strong { color: #ecd39b; }
 .technology-panel { width: min(940px, calc(100% - 32px)); max-height: 82vh; overflow: auto; }
 .technology-panel h2 { margin: 0; color: #e2c784; }
 .technology-panel > p { margin: 8px 0 16px; }
@@ -200,12 +217,14 @@ button:focus-visible { outline: 2px solid #e3bd75; outline-offset: 3px; }
 .main-actions { display: flex; justify-content: center; gap: 12px; margin-top: 22px; }
 .main-actions button { min-width: 140px; padding: 12px 18px; }
 
-.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
-.upgrade-card { min-height: 176px; padding: 16px; text-align: left; }
+.upgrade-panel { width: min(1120px, calc(100% - 32px)); }
+.selection-count { margin: 0; color: #d7bd85 !important; font-variant-numeric: tabular-nums; }
+.cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.upgrade-card { position: relative; min-height: 174px; padding: 14px; text-align: left; }
 .upgrade-card:hover {
   transform: translateY(-3px);
-  border-color: #fbbf24;
-  box-shadow: 0 12px 30px rgba(251, 191, 36, .10);
+  border-color: #d7b76e;
+  box-shadow: 0 12px 30px rgba(194,154,91,.12);
 }
 .upgrade-card strong { display: block; color: #d9bc79; margin-bottom: 10px; font-size: 18px; font-family: Georgia, serif; font-weight: 500; }
 .upgrade-card span { color: #c0c1b6; line-height: 1.5; }
@@ -227,6 +246,20 @@ button:focus-visible { outline: 2px solid #e3bd75; outline-offset: 3px; }
 .upgrade-explosion::before { background: radial-gradient(circle,#fff0bd 0 13%,#df9048 18% 28%,transparent 32%),conic-gradient(from 25deg,#313631,#9a5c38,#313631,#a8794b,#313631); }
 .upgrade-blackhole::before { background: radial-gradient(circle,#050707 0 18%,#9276a4 22% 25%,#49374b 29% 42%,transparent 46%),linear-gradient(135deg,#3b3d43,#161c20); }
 .upgrade-wave::before { background: radial-gradient(circle,transparent 0 24%,#d1c092 27% 30%,transparent 32% 40%,#8d9c8b 43% 46%,transparent 49%),linear-gradient(135deg,#38403c,#171f20); }
+.upgrade-card.selected { border-color: #e0bd72; background: linear-gradient(150deg,rgba(100,77,43,.42),rgba(21,29,27,.96)); box-shadow: inset 0 0 0 1px rgba(224,189,114,.2),0 0 20px rgba(208,166,91,.12); }
+.upgrade-card.selected::after {
+  content: "선택";
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 3px 6px;
+  border-radius: 3px;
+  color: #181914;
+  background: #d7bd85;
+  font-size: 10px;
+}
+.upgrade-card:disabled:not(.selected) { opacity: .46; cursor: default; transform: none; }
+#apply-upgrades:disabled { opacity: .48; cursor: default; }
 
 .joystick {
   position: absolute;
@@ -262,7 +295,7 @@ button:focus-visible { outline: 2px solid #e3bd75; outline-offset: 3px; }
   .skill-panel > strong { font-size: 11px; }
   .title-panel::before,
   .title-panel::after { display: none; }
-  .cards { grid-template-columns: 1fr; }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .guide-grid { grid-template-columns: 1fr; }
   .guide-item { min-height: 0; }
   .title-emblem { width: 90px; margin: -16px auto 4px; }
@@ -274,6 +307,6 @@ button:focus-visible { outline: 2px solid #e3bd75; outline-offset: 3px; }
   .main-actions button { min-width: 0; flex: 1 1 44%; padding: 10px; }
   .technology-panel { max-height: calc(100% - 24px); }
   .technology-grid { grid-template-columns: 1fr; }
-  .upgrade-card { min-height: 100px; }
+  .upgrade-card { min-height: 118px; padding: 11px; }
   .panel { max-height: calc(100% - 24px); overflow: auto; }
 }

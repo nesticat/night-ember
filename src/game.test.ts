@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clamp, DEFAULT_DIFFICULTY, DIFFICULTIES, getBasicShotCooldown, getEnemySpawnInterval, getWeaponTuning, getUpgradeOptions, UPGRADE_CHOICE_COUNT, WAVE_DURATION, MAX_SKILL_LEVEL, applyUpgrade, type UpgradeProgress, type WeaponId } from './game';
+import { clamp, DEFAULT_DIFFICULTY, DIFFICULTIES, getBasicShotCooldown, getEnemySpawnInterval, getLightningTargetCount, getWeaponTuning, getUpgradeOptions, UPGRADE_CHOICE_COUNT, WAVE_DURATION, MAX_SKILL_LEVEL, applyUpgrade, type UpgradeProgress, type WeaponId } from './game';
 
 describe('game helpers', () => {
   it('clamps values to bounds', () => {
@@ -27,6 +27,14 @@ describe('game helpers', () => {
         expect(next[levelGrowth[weapon]]).toBeGreaterThan(current[levelGrowth[weapon]]);
       }
     }
+  });
+
+  it('adds one lightning target at each weapon level', () => {
+    expect(getLightningTargetCount(1, 0)).toBe(3);
+    for (let level = 1; level < MAX_SKILL_LEVEL; level++) {
+      expect(getLightningTargetCount(level + 1, 0)).toBe(getLightningTargetCount(level, 0) + 1);
+    }
+    expect(getLightningTargetCount(5, 2)).toBe(9);
   });
 
   it('keeps every wave at ten seconds', () => {

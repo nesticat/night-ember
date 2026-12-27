@@ -1,5 +1,5 @@
 import './style.css';
-import { applyUpgrade, clamp, DEFAULT_DIFFICULTY, DIFFICULTIES, getEnemySpawnInterval, getWeaponTuning, getUpgradeOptions, MAX_SKILL_LEVEL, UPGRADE_CHOICE_COUNT, WAVE_DURATION, type DifficultyId, type Stats, type StatUpgradeLevels, type UpgradeId, type WeaponId, type WeaponLevels } from './game';
+import { applyUpgrade, clamp, DEFAULT_DIFFICULTY, DIFFICULTIES, getEnemySpawnInterval, getLightningTargetCount, getWeaponTuning, getUpgradeOptions, MAX_SKILL_LEVEL, UPGRADE_CHOICE_COUNT, WAVE_DURATION, type DifficultyId, type Stats, type StatUpgradeLevels, type UpgradeId, type WeaponId, type WeaponLevels } from './game';
 
 type Point = { x: number; y: number };
 type Enemy = Point & { radius: number; health: number; speed: number; seed: number };
@@ -15,7 +15,7 @@ type CombatEffect =
 
 const STARTER_WEAPONS: Array<{ id: WeaponId; name: string; description: string }> = [
   { id: 'ember', name: '불씨 탄환', description: '빠른 자동 조준 단일 공격' },
-  { id: 'lightning', name: '연쇄 번개', description: '적을 타고 번지는 공격' },
+  { id: 'lightning', name: '연쇄 번개', description: '거리 제한 없이 적을 타고 번지는 공격' },
   { id: 'laser', name: '관통 레이저', description: '일직선의 적을 꿰뚫는 광선' },
   { id: 'explosion', name: '잿불 폭탄', description: '주변 적에게 폭발 피해' },
   { id: 'blackhole', name: '심연의 소용돌이', description: '명중 위치에 지속 피해 장판 생성' },
@@ -603,11 +603,13 @@ function fireLightning() {
   const struck = new Set<Enemy>();
   const points: Point[] = [{ x: player.x, y: player.y }];
   let current = first;
-  let jumps = 3 + chainLevel + tuning.extraTargets;
+  const maximumTargets = getLightningTargetCount(weaponLevels.lightning, chainLevel);
+  let targetsHit = 0;
   const hitDamage = stats.damage * 13 * tuning.damageMultiplier;
-  while (jumps > 0 && current) {
+  while (targetsHit < maximumTargets) {
     current.health -= hitDamage;
     struck.add(current);
+    targetsHit += 1;
     points.push({ x: current.x, y: current.y });
     burst(current.x, current.y, '#67e8f9', 7, 75);
     if (current.health <= 0) {
@@ -615,9 +617,8 @@ function fireLightning() {
       burst(current.x, current.y, '#c084fc', 12, 95);
     }
     const next = nearestEnemy(current, struck);
-    if (!next || Math.hypot(next.x - current.x, next.y - current.y) > 145 * WORLD_SCALE) break;
+    if (!next) break;
     current = next;
-    jumps -= 1;
   }
   effects.push({ kind: 'lightning', points, life: 0.22, maxLife: 0.22 });
   enemies = enemies.filter((enemy) => enemy.health > 0);

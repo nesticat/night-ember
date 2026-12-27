@@ -90,6 +90,11 @@ export function getWeaponTuning(id: WeaponId, level: number, fireRate = 1.1): We
   };
 }
 
+export function getLightningTargetCount(weaponLevel: number, chainLevel: number): number {
+  const extraChainTargets = Math.floor(clamp(chainLevel, 0, MAX_SKILL_LEVEL));
+  return 3 + extraChainTargets + getWeaponTuning('lightning', weaponLevel).extraTargets;
+}
+
 export function getEnemySpawnInterval(wave: number, difficulty: DifficultyId): number {
   return Math.max(0.08, (0.72 - wave * 0.035) * 0.5 * DIFFICULTIES[difficulty].spawnInterval);
 }
@@ -106,7 +111,7 @@ export function getUpgradeOptions(progress: UpgradeProgress = {
     { id: 'speed', name: '바람의 자취', description: '이동 속도가 18 증가합니다.' },
     { id: 'firePower', name: '확산 불씨', description: '발사체 크기가 증가합니다.' },
     { id: 'ember', name: progress.weaponLevels.ember ? '불씨 탄환 강화' : '불씨 탄환', description: progress.weaponLevels.ember ? '탄환 피해와 크기가 증가하고 공격 간격이 짧아집니다.' : '자동 조준하는 기본 탄환을 해금합니다.' },
-    { id: 'lightning', name: progress.weaponLevels.lightning ? '연쇄 번개 강화' : '폭풍의 사슬', description: progress.weaponLevels.lightning ? '번개 피해와 연쇄 타격 수가 증가합니다.' : '적을 타격하고 가까운 적에게 번집니다.' },
+    { id: 'lightning', name: progress.weaponLevels.lightning ? '연쇄 번개 강화' : '폭풍의 사슬', description: progress.weaponLevels.lightning ? '번개 피해와 연쇄 타격 수가 증가합니다.' : '거리 제한 없이 적을 타격하고 가장 가까운 적에게 번집니다.' },
     { id: 'laser', name: progress.weaponLevels.laser ? '심판 광선 강화' : '새벽의 광선', description: progress.weaponLevels.laser ? '레이저 피해와 사거리가 증가합니다.' : '일직선의 적을 관통하는 레이저를 해금합니다.' },
     { id: 'explosion', name: progress.weaponLevels.explosion ? '잿불 폭발 강화' : '잿불 폭탄', description: progress.weaponLevels.explosion ? '폭발 피해와 범위가 증가합니다.' : '주변 적에게 피해를 주는 폭탄을 해금합니다.' },
     { id: 'blackhole', name: progress.weaponLevels.blackhole ? '심연의 소용돌이 강화' : '심연의 소용돌이', description: progress.weaponLevels.blackhole ? '블랙홀의 피해·범위·발동 간격이 강화됩니다.' : '명중 위치에 2초간 적을 태우는 블랙홀을 만듭니다.' },

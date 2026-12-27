@@ -1,5 +1,5 @@
 import './style.css';
-import { applyUpgrade, clamp, getUpgradeOptions, type Stats, type UpgradeId, type WeaponLevels } from './game';
+import { applyUpgrade, clamp, getBasicShotCooldown, getUpgradeOptions, type Stats, type UpgradeId, type WeaponLevels } from './game';
 
 type Point = { x: number; y: number };
 type Enemy = Point & { radius: number; health: number; speed: number; seed: number };
@@ -446,7 +446,7 @@ function update(dt: number) {
 
   if (shotClock <= 0) {
     shoot();
-    shotClock = stats.fireRate;
+    shotClock = getBasicShotCooldown(stats.fireRate);
   }
   if (weaponLevels.lightning > 0 && lightningClock <= 0) {
     fireLightning();

@@ -19,6 +19,10 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
+export function getBasicShotCooldown(fireRate: number): number {
+  return fireRate / 2;
+}
+
 export function getUpgradeOptions(wave: number, levels: WeaponLevels = { lightning: 0, laser: 0, explosion: 0 }): Upgrade[] {
   const options: Upgrade[] = [
     { id: 'damage', name: '달궈진 불꽃', description: '공격 피해가 25% 증가합니다.' },

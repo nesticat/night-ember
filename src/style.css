@@ -38,6 +38,7 @@ button:focus-visible { outline: 2px solid #e3bd75; outline-offset: 3px; }
 .hud {
   position: absolute;
   inset: 12px 12px auto;
+  z-index: 6;
   display: flex;
   justify-content: space-between;
   pointer-events: none;
@@ -54,6 +55,7 @@ button:focus-visible { outline: 2px solid #e3bd75; outline-offset: 3px; }
   box-shadow: 0 8px 24px rgba(0,0,0,.22);
 }
 .hud-tools { display: flex; align-items: center; gap: 7px; }
+.audio-controls { position: relative; pointer-events: auto; }
 .sound-toggle {
   min-height: 44px;
   padding: 6px 11px;
@@ -63,7 +65,29 @@ button:focus-visible { outline: 2px solid #e3bd75; outline-offset: 3px; }
   font-size: 12px;
   pointer-events: auto;
 }
-.sound-toggle[aria-pressed="false"] { color: #9c9b8e; }
+.audio-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 7;
+  display: grid;
+  gap: 5px;
+  width: 238px;
+  padding: 13px 15px 11px;
+  border: 1px solid rgba(181,157,111,.48);
+  border-radius: 6px;
+  color: #ddd5c4;
+  background: rgba(14,20,20,.97);
+  box-shadow: 0 14px 36px rgba(0,0,0,.52), inset 0 0 0 2px rgba(218,190,137,.035);
+  pointer-events: auto;
+  backdrop-filter: blur(12px);
+}
+.audio-panel[hidden] { display: none; }
+.volume-label { display: flex; justify-content: space-between; gap: 12px; color: #d8c49b; font-size: 12px; }
+.volume-label output { color: #eee4cf; font-variant-numeric: tabular-nums; }
+.audio-panel input[type="range"] { width: 100%; margin: 0 0 7px; accent-color: #d7bd85; cursor: pointer; }
+.audio-status { margin: 2px 0 0; color: #e4a181; font-size: 11px; }
+.audio-status:empty { display: none; }
 .weapon-hud {
   position: absolute;
   top: 62px;
@@ -292,7 +316,7 @@ button:focus-visible { outline: 2px solid #e3bd75; outline-offset: 3px; }
   .hud-pill { padding: 7px 9px; font-size: 12px; }
   .hud-tools { gap: 4px; }
   .sound-toggle { padding: 5px 7px; font-size: 10px; }
-  .music-toggle { width: auto; min-width: 44px; padding: 5px 7px; font-size: 10px; }
+  .audio-panel { width: min(238px, calc(100vw - 16px)); padding: 12px; }
   .weapon-hud { top: 52px; left: 8px; font-size: 11px; }
   .skill-panel { top: 52px; right: 8px; width: min(160px, 44vw); padding: 8px 9px; font-size: 10px; }
   .skill-panel > strong { font-size: 11px; }

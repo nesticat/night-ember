@@ -51,8 +51,16 @@ app.innerHTML = `
         <div class="hud-pill" id="difficulty">난이도 하</div>
       </div>
       <div class="hud-tools">
-        <button class="sound-toggle" id="sound-toggle" aria-pressed="true" aria-label="효과음 켜짐">♫ 효과음</button>
-        <button class="sound-toggle music-toggle" id="music-toggle" aria-pressed="true" aria-label="배경음악 켜짐" title="배경음악 켜기/끄기">음악</button>
+        <div class="audio-controls">
+          <button class="sound-toggle" id="audio-panel-toggle" aria-expanded="false" aria-controls="audio-panel">♫ 오디오</button>
+          <section class="audio-panel" id="audio-panel" aria-label="오디오 볼륨" hidden>
+            <label class="volume-label" for="sfx-volume"><span>효과음</span><output id="sfx-volume-value">80%</output></label>
+            <input id="sfx-volume" type="range" min="0" max="100" step="1" value="80">
+            <label class="volume-label" for="music-volume"><span>배경음악</span><output id="music-volume-value">60%</output></label>
+            <input id="music-volume" type="range" min="0" max="100" step="1" value="60">
+            <p class="audio-status" id="audio-status" role="status" aria-live="polite"></p>
+          </section>
+        </div>
         <div class="hud-pill" id="timer">00:10</div>
       </div>
     </div>
@@ -75,8 +83,14 @@ const scoreElement = document.querySelector<HTMLElement>('#score')!;
 const weaponsElement = document.querySelector<HTMLElement>('#weapons')!;
 const skillListElement = document.querySelector<HTMLUListElement>('#skill-list')!;
 const joystick = document.querySelector<HTMLElement>('.joystick')!;
-const soundToggle = document.querySelector<HTMLButtonElement>('#sound-toggle')!;
-const musicToggle = document.querySelector<HTMLButtonElement>('#music-toggle')!;
+const audioPanelToggle = document.querySelector<HTMLButtonElement>('#audio-panel-toggle')!;
+const audioPanel = document.querySelector<HTMLElement>('#audio-panel')!;
+const audioControls = document.querySelector<HTMLElement>('.audio-controls')!;
+const sfxVolumeInput = document.querySelector<HTMLInputElement>('#sfx-volume')!;
+const musicVolumeInput = document.querySelector<HTMLInputElement>('#music-volume')!;
+const sfxVolumeOutput = document.querySelector<HTMLOutputElement>('#sfx-volume-value')!;
+const musicVolumeOutput = document.querySelector<HTMLOutputElement>('#music-volume-value')!;
+const audioStatus = document.querySelector<HTMLElement>('#audio-status')!;
 
 let width = 0;
 let height = 0;
@@ -99,8 +113,9 @@ let screenShake = 0;
 let saveClock = 0;
 let ambientTime = 0;
 let audioContext: AudioContext | undefined;
-let soundEnabled = true;
-let musicEnabled = localStorage.getItem('night-ember-music-enabled') !== 'off';
+let sfxVolume = loadVolumePreference('night-ember-sfx-volume', 80);
+let musicVolume = loadVolumePreference('night-ember-music-volume', 60);
+let sfxMasterGain: GainNode | undefined;
 let musicMasterGain: GainNode | undefined;
 let musicOscillators: OscillatorNode[] = [];
 let musicNoteTimer: number | undefined;
@@ -397,30 +412,38 @@ function burst(x: number, y: number, color: string, amount: number, speed = 80) 
 
 function unlockAudio() {
   audioContext ??= new AudioContext();
+  if (!sfxMasterGain) {
+    sfxMasterGain = audioContext.createGain();
+    sfxMasterGain.connect(audioContext.destination);
+  }
+  sfxMasterGain.gain.value = sfxVolume / 100;
   if (audioContext.state === 'suspended') {
     void audioContext.resume().then(() => {
-      if (musicEnabled) startBackgroundMusic();
-    }).catch(() => {
-      soundEnabled = false;
-      musicEnabled = false;
-      updateSoundToggle();
-      updateMusicToggle();
+      if (musicVolume > 0) startBackgroundMusic();
+    }).catch((error: unknown) => {
+      const reason = error instanceof Error ? error.message : '브라우저 오디오 권한을 확인해 주세요.';
+      audioStatus.textContent = `오디오를 시작할 수 없습니다: ${reason}`;
+      audioPanel.hidden = false;
+      audioPanelToggle.setAttribute('aria-expanded', 'true');
+      console.error('Failed to resume audio context', error);
     });
-  } else if (musicEnabled) {
+  } else if (musicVolume > 0) {
     startBackgroundMusic();
   }
 }
 
-function updateSoundToggle() {
-  soundToggle.textContent = soundEnabled ? '♫ 효과음' : '♫ 음소거';
-  soundToggle.setAttribute('aria-label', soundEnabled ? '효과음 켜짐' : '효과음 꺼짐');
-  soundToggle.setAttribute('aria-pressed', String(soundEnabled));
+function updateVolumeReadouts() {
+  sfxVolumeInput.value = String(sfxVolume);
+  musicVolumeInput.value = String(musicVolume);
+  sfxVolumeOutput.value = `${sfxVolume}%`;
+  musicVolumeOutput.value = `${musicVolume}%`;
 }
 
-function updateMusicToggle() {
-  musicToggle.textContent = musicEnabled ? '음악' : '음악 꺼짐';
-  musicToggle.setAttribute('aria-label', musicEnabled ? '배경음악 켜짐' : '배경음악 꺼짐');
-  musicToggle.setAttribute('aria-pressed', String(musicEnabled));
+function setSfxVolume() {
+  if (!audioContext || !sfxMasterGain) return;
+  const now = audioContext.currentTime;
+  sfxMasterGain.gain.cancelScheduledValues(now);
+  sfxMasterGain.gain.setTargetAtTime(sfxVolume / 100, now, 0.035);
 }
 
 function trackMusicOscillator(oscillator: OscillatorNode) {
@@ -448,7 +471,7 @@ function playMusicNote(frequency: number, duration: number, type: OscillatorType
 }
 
 function scheduleMusicNote() {
-  if (!musicEnabled || !audioContext || !musicMasterGain) {
+  if (musicVolume === 0 || !audioContext || !musicMasterGain) {
     musicNoteTimer = undefined;
     return;
   }
@@ -461,7 +484,7 @@ function scheduleMusicNote() {
 }
 
 function startBackgroundMusic() {
-  if (!audioContext || !musicEnabled) return;
+  if (!audioContext || musicVolume === 0) return;
   if (musicStopTimer !== undefined) {
     window.clearTimeout(musicStopTimer);
     musicStopTimer = undefined;
@@ -484,7 +507,7 @@ function startBackgroundMusic() {
   }
   const now = audioContext.currentTime;
   musicMasterGain.gain.cancelScheduledValues(now);
-  musicMasterGain.gain.setTargetAtTime(0.2, now, 0.8);
+  musicMasterGain.gain.setTargetAtTime(0.32 * musicVolume / 100, now, 0.8);
   if (musicNoteTimer === undefined) scheduleMusicNote();
 }
 
@@ -499,7 +522,7 @@ function stopBackgroundMusic() {
   master.gain.cancelScheduledValues(now);
   master.gain.setTargetAtTime(0.0001, now, 0.2);
   musicStopTimer = window.setTimeout(() => {
-    if (musicEnabled || musicMasterGain !== master) return;
+    if (musicVolume > 0 || musicMasterGain !== master) return;
     for (const oscillator of [...musicOscillators]) oscillator.stop();
     musicOscillators = [];
     master.disconnect();
@@ -509,7 +532,7 @@ function stopBackgroundMusic() {
 }
 
 function playSkillSound(skill: WeaponId) {
-  if (!soundEnabled || !audioContext || audioContext.state !== 'running') return;
+  if (sfxVolume === 0 || !audioContext || !sfxMasterGain || audioContext.state !== 'running') return;
   const presets: Record<WeaponId, { from: number; to: number; duration: number; type: OscillatorType; volume: number }> = {
     ember: { from: 620, to: 250, duration: 0.11, type: 'triangle', volume: 0.045 },
     lightning: { from: 980, to: 210, duration: 0.2, type: 'sawtooth', volume: 0.035 },
@@ -529,7 +552,7 @@ function playSkillSound(skill: WeaponId) {
   gain.gain.exponentialRampToValueAtTime(preset.volume, start + 0.012);
   gain.gain.exponentialRampToValueAtTime(0.0001, start + preset.duration);
   oscillator.connect(gain);
-  gain.connect(audioContext.destination);
+  gain.connect(sfxMasterGain);
   oscillator.start(start);
   oscillator.stop(start + preset.duration);
 }
@@ -1502,18 +1525,41 @@ window.addEventListener('keydown', (event) => {
 window.addEventListener('keyup', (event) => keys.delete(event.key.toLowerCase()));
 window.addEventListener('blur', () => keys.clear());
 
-soundToggle.addEventListener('click', () => {
-  soundEnabled = !soundEnabled;
-  updateSoundToggle();
-  if (soundEnabled) unlockAudio();
+audioPanelToggle.addEventListener('click', () => {
+  audioPanel.hidden = !audioPanel.hidden;
+  audioPanelToggle.setAttribute('aria-expanded', String(!audioPanel.hidden));
 });
 
-musicToggle.addEventListener('click', () => {
-  musicEnabled = !musicEnabled;
-  localStorage.setItem('night-ember-music-enabled', musicEnabled ? 'on' : 'off');
-  updateMusicToggle();
-  if (musicEnabled) unlockAudio();
-  else stopBackgroundMusic();
+document.addEventListener('pointerdown', (event) => {
+  if (event.target instanceof Node && !audioControls.contains(event.target)) {
+    audioPanel.hidden = true;
+    audioPanelToggle.setAttribute('aria-expanded', 'false');
+  }
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    audioPanel.hidden = true;
+    audioPanelToggle.setAttribute('aria-expanded', 'false');
+  }
+});
+
+sfxVolumeInput.addEventListener('input', () => {
+  sfxVolume = Number(sfxVolumeInput.value);
+  localStorage.setItem('night-ember-sfx-volume', String(sfxVolume));
+  updateVolumeReadouts();
+  audioStatus.textContent = '';
+  if (sfxMasterGain) setSfxVolume();
+});
+
+musicVolumeInput.addEventListener('input', () => {
+  musicVolume = Number(musicVolumeInput.value);
+  localStorage.setItem('night-ember-music-volume', String(musicVolume));
+  updateVolumeReadouts();
+  audioStatus.textContent = '';
+  if (musicVolume === 0) stopBackgroundMusic();
+  else if (audioContext?.state === 'running') startBackgroundMusic();
+  else if (audioContext) unlockAudio();
 });
 
 joystick.addEventListener('pointerdown', (event) => {
@@ -1534,7 +1580,14 @@ function updateTouch(event: PointerEvent) {
   touchMove.y = clamp((event.clientY - (rect.top + rect.height / 2)) / 40, -1, 1);
 }
 
+function loadVolumePreference(key: string, defaultValue: number): number {
+  const savedValue = localStorage.getItem(key);
+  if (savedValue === null) return defaultValue;
+  const parsedValue = Number(savedValue);
+  return Number.isFinite(parsedValue) ? Math.round(clamp(parsedValue, 0, 100)) : defaultValue;
+}
+
 resize();
-updateMusicToggle();
+updateVolumeReadouts();
 showTitle();
 requestAnimationFrame(frame);

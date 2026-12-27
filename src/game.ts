@@ -6,7 +6,7 @@ export interface Stats {
 }
 
 export type StatUpgradeId = 'damage' | 'fireRate' | 'speed' | 'firePower';
-export type WeaponId = 'ember' | 'lightning' | 'laser' | 'explosion';
+export type WeaponId = 'ember' | 'lightning' | 'laser' | 'explosion' | 'blackhole' | 'wave';
 export type UpgradeId = StatUpgradeId | WeaponId | 'chain' | 'blastRadius' | 'continue';
 export type WeaponLevels = Record<WeaponId, number>;
 export type StatUpgradeLevels = Record<StatUpgradeId, number>;
@@ -36,7 +36,7 @@ export function getBasicShotCooldown(fireRate: number): number {
 }
 
 export function getUpgradeOptions(wave: number, progress: UpgradeProgress = {
-  weaponLevels: { ember: 0, lightning: 0, laser: 0, explosion: 0 },
+  weaponLevels: { ember: 0, lightning: 0, laser: 0, explosion: 0, blackhole: 0, wave: 0 },
   statUpgradeLevels: { damage: 0, fireRate: 0, speed: 0, firePower: 0 },
   chainLevel: 0,
   blastRadiusLevel: 0,
@@ -50,11 +50,13 @@ export function getUpgradeOptions(wave: number, progress: UpgradeProgress = {
     { id: 'lightning', name: progress.weaponLevels.lightning ? '연쇄 번개 강화' : '폭풍의 사슬', description: progress.weaponLevels.lightning ? '번개 피해와 연쇄 타격 수가 증가합니다.' : '적을 타격하고 가까운 적에게 번집니다.' },
     { id: 'laser', name: progress.weaponLevels.laser ? '심판 광선 강화' : '새벽의 광선', description: progress.weaponLevels.laser ? '레이저 피해와 사거리가 증가합니다.' : '일직선의 적을 관통하는 레이저를 해금합니다.' },
     { id: 'explosion', name: progress.weaponLevels.explosion ? '잿불 폭발 강화' : '잿불 폭탄', description: progress.weaponLevels.explosion ? '폭발 피해와 범위가 증가합니다.' : '주변 적에게 피해를 주는 폭탄을 해금합니다.' },
+    { id: 'blackhole', name: progress.weaponLevels.blackhole ? '심연의 소용돌이 강화' : '심연의 소용돌이', description: progress.weaponLevels.blackhole ? '블랙홀의 피해·범위·발동 간격이 강화됩니다.' : '명중 위치에 2초간 적을 태우는 블랙홀을 만듭니다.' },
+    { id: 'wave', name: progress.weaponLevels.wave ? '파동술 강화' : '파동술', description: progress.weaponLevels.wave ? '파동의 피해·범위·발동 간격이 강화됩니다.' : '전방 넓은 범위의 적을 한 번에 공격합니다.' },
     { id: 'chain', name: '폭풍의 도약', description: '번개가 한 번 더 연쇄됩니다.' },
     { id: 'blastRadius', name: '불씨 확산', description: '폭발 반경이 10.5만큼 증가합니다.' },
   ];
   const available = options.filter((option) => {
-    if (option.id === 'ember' || option.id === 'lightning' || option.id === 'laser' || option.id === 'explosion') {
+    if (option.id === 'ember' || option.id === 'lightning' || option.id === 'laser' || option.id === 'explosion' || option.id === 'blackhole' || option.id === 'wave') {
       return progress.weaponLevels[option.id] < MAX_SKILL_LEVEL;
     }
     if (option.id === 'damage' || option.id === 'fireRate' || option.id === 'speed' || option.id === 'firePower') {

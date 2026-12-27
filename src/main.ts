@@ -3,19 +3,23 @@ import { applyUpgrade, clamp, getBasicShotCooldown, getUpgradeOptions, MAX_SKILL
 
 type Point = { x: number; y: number };
 type Enemy = Point & { radius: number; health: number; speed: number; seed: number };
-type Shot = Point & { vx: number; vy: number; radius: number; damage: number; life: number; kind: 'ember' | 'bomb'; targetX: number; targetY: number };
+type Shot = Point & { vx: number; vy: number; radius: number; damage: number; life: number; kind: 'ember' | 'bomb' | 'blackhole'; targetX: number; targetY: number };
 type Particle = Point & { vx: number; vy: number; life: number; size: number; color: string };
 type Ruin = Point & { size: number; rotation: number; kind: number };
+type BlackHole = Point & { radius: number; life: number; tickClock: number; damage: number };
 type CombatEffect =
   | { kind: 'lightning'; points: Point[]; life: number; maxLife: number }
   | { kind: 'laser'; from: Point; to: Point; life: number; maxLife: number }
-  | { kind: 'explosion'; x: number; y: number; radius: number; life: number; maxLife: number };
+  | { kind: 'explosion'; x: number; y: number; radius: number; life: number; maxLife: number }
+  | { kind: 'wave'; from: Point; angle: number; range: number; halfAngle: number; life: number; maxLife: number };
 
 const STARTER_WEAPONS: Array<{ id: WeaponId; name: string; description: string }> = [
   { id: 'ember', name: '불씨 탄환', description: '빠른 자동 조준 단일 공격' },
   { id: 'lightning', name: '연쇄 번개', description: '적을 타고 번지는 공격' },
   { id: 'laser', name: '관통 레이저', description: '일직선의 적을 꿰뚫는 광선' },
   { id: 'explosion', name: '잿불 폭탄', description: '주변 적에게 폭발 피해' },
+  { id: 'blackhole', name: '심연의 소용돌이', description: '명중 위치에 지속 피해 장판 생성' },
+  { id: 'wave', name: '파동술', description: '전방의 넓은 범위를 한 번에 공격' },
 ];
 
 const TECH_TREE: Array<{ name: string; stages: string[] }> = [
@@ -23,6 +27,8 @@ const TECH_TREE: Array<{ name: string; stages: string[] }> = [
   { name: '연쇄 번개', stages: ['번개 공격 해금 · 최대 3명 타격', '피해 +22% · 연쇄 +1명', '피해 +22% · 연쇄 +1명', '피해 +22% · 연쇄 +1명', '피해 +22% · 연쇄 +1명'] },
   { name: '관통 레이저', stages: ['관통 광선 해금', '피해 +25% · 사거리 +45.5px', '피해 +25% · 사거리 +45.5px', '피해 +25% · 사거리 +45.5px', '피해 +25% · 사거리 +45.5px'] },
   { name: '잿불 폭탄', stages: ['광역 폭발 해금', '피해 +24% · 반경 +7px', '피해 +24% · 반경 +7px', '피해 +24% · 반경 +7px', '피해 +24% · 반경 +7px'] },
+  { name: '심연의 소용돌이', stages: ['명중 지점에 2초 블랙홀 생성', '지속 피해 +22% · 반경 +8.4px · 간격 -0.12초', '지속 피해 +22% · 반경 +8.4px · 간격 -0.12초', '지속 피해 +22% · 반경 +8.4px · 간격 -0.12초', '지속 피해 +22% · 반경 +8.4px · 간격 -0.12초'] },
+  { name: '파동술', stages: ['전방 넓은 범위 공격 해금', '피해 +20% · 사거리 +42px · 반각 +5° · 간격 -0.22초', '피해 +20% · 사거리 +42px · 반각 +5° · 간격 -0.22초', '피해 +20% · 사거리 +42px · 반각 +5° · 간격 -0.22초', '피해 +20% · 사거리 +42px · 반각 +5° · 간격 -0.22초'] },
   { name: '달궈진 불꽃', stages: ['공격 피해 ×1.25', '공격 피해 ×1.25', '공격 피해 ×1.25', '공격 피해 ×1.25', '공격 피해 ×1.25'] },
   { name: '빠른 손짓', stages: ['공격 간격 ×0.82', '공격 간격 ×0.82', '공격 간격 ×0.82', '공격 간격 ×0.82', '공격 간격 ×0.82'] },
   { name: '바람의 자취', stages: ['이동 속도 +18', '이동 속도 +18', '이동 속도 +18', '이동 속도 +18', '이동 속도 +18'] },
@@ -78,6 +84,8 @@ let shotClock = 0;
 let lightningClock = 0;
 let laserClock = 0;
 let explosionClock = 0;
+let blackholeClock = 0;
+let waveClock = 0;
 let screenShake = 0;
 let saveClock = 0;
 let ambientTime = 0;
@@ -86,7 +94,7 @@ const touchMove: Point = { x: 0, y: 0 };
 const player = { x: 0, y: 0, radius: 16 * WORLD_SCALE };
 const stats: Stats = { damage: 1, fireRate: 1.1, speed: 175, firePower: 1 };
 const statUpgradeLevels: StatUpgradeLevels = { damage: 0, fireRate: 0, speed: 0, firePower: 0 };
-const weaponLevels: WeaponLevels = { ember: 0, lightning: 0, laser: 0, explosion: 0 };
+const weaponLevels: WeaponLevels = { ember: 0, lightning: 0, laser: 0, explosion: 0, blackhole: 0, wave: 0 };
 let chainLevel = 0;
 let blastRadiusLevel = 0;
 let lastSkillMarkup = '';
@@ -95,6 +103,7 @@ let enemies: Enemy[] = [];
 let shots: Shot[] = [];
 let particles: Particle[] = [];
 let effects: CombatEffect[] = [];
+let blackholes: BlackHole[] = [];
 const ruins: Ruin[] = [];
 
 for (let i = 0; i < 38; i++) {
@@ -178,7 +187,7 @@ function showTitle() {
           </div>
           <div class="guide-item">
             <strong>웨이브 강화</strong>
-            <span>10초 웨이브를 버티면 3가지 강화 중 하나를 고릅니다. 연쇄 번개·관통 레이저·폭탄도 해금할 수 있습니다.</span>
+            <span>10초 웨이브를 버티면 3가지 강화 중 하나를 고릅니다. 번개·레이저·폭탄·블랙홀·파동을 해금할 수 있습니다.</span>
           </div>
           <div class="guide-item ember-note">
             <strong>잔불이란?</strong>
@@ -228,7 +237,7 @@ function showTechnologyMap() {
 function startGame(loadSave: boolean, startingWeapon = selectedStartingWeapon) {
   Object.assign(stats, { damage: 1, fireRate: 1.1, speed: 175, firePower: 1 });
   Object.assign(statUpgradeLevels, { damage: 0, fireRate: 0, speed: 0, firePower: 0 });
-  Object.assign(weaponLevels, { ember: 0, lightning: 0, laser: 0, explosion: 0 });
+  Object.assign(weaponLevels, { ember: 0, lightning: 0, laser: 0, explosion: 0, blackhole: 0, wave: 0 });
   chainLevel = 0;
   blastRadiusLevel = 0;
   if (loadSave) {
@@ -250,7 +259,7 @@ function startGame(loadSave: boolean, startingWeapon = selectedStartingWeapon) {
         }
       }
       if (save.weaponLevels && typeof save.weaponLevels === 'object') {
-        for (const key of ['ember', 'lightning', 'laser', 'explosion'] as const) {
+        for (const key of ['ember', 'lightning', 'laser', 'explosion', 'blackhole', 'wave'] as const) {
           if (Number.isFinite(save.weaponLevels[key])) weaponLevels[key] = Math.max(0, save.weaponLevels[key]);
         }
         if (!Number.isFinite(save.weaponLevels.ember)) weaponLevels.ember = 1;
@@ -276,7 +285,8 @@ function startGame(loadSave: boolean, startingWeapon = selectedStartingWeapon) {
   shots = [];
   particles = [];
   effects = [];
-  shotClock = lightningClock = laserClock = explosionClock = 0;
+  blackholes = [];
+  shotClock = lightningClock = laserClock = explosionClock = blackholeClock = waveClock = 0;
   player.x = width / 2;
   player.y = height * 0.72;
   document.querySelector('.overlay')?.remove();
@@ -437,6 +447,67 @@ function launchBomb() {
   });
 }
 
+function launchBlackHoleOrb() {
+  const target = nearestEnemy(player);
+  if (!target) return;
+  const dx = target.x - player.x;
+  const dy = target.y - player.y;
+  const length = Math.hypot(dx, dy) || 1;
+  shots.push({
+    x: player.x,
+    y: player.y,
+    vx: dx / length * 275,
+    vy: dy / length * 275,
+    radius: 8 * WORLD_SCALE,
+    damage: stats.damage * 4 * (1 + (weaponLevels.blackhole - 1) * 0.22),
+    life: 2,
+    kind: 'blackhole',
+    targetX: target.x,
+    targetY: target.y,
+  });
+}
+
+function createBlackHole(x: number, y: number) {
+  const level = weaponLevels.blackhole;
+  blackholes.push({
+    x,
+    y,
+    radius: (85 + (level - 1) * 12) * WORLD_SCALE,
+    life: 2,
+    tickClock: 0.12,
+    damage: stats.damage * 6 * (1 + (level - 1) * 0.22),
+  });
+}
+
+function fireWave() {
+  const target = nearestEnemy(player);
+  if (!target) return;
+  const angle = Math.atan2(target.y - player.y, target.x - player.x);
+  const level = weaponLevels.wave;
+  const range = (300 + (level - 1) * 60) * WORLD_SCALE;
+  const halfAngle = 0.85 + (level - 1) * (5 * Math.PI / 180);
+  const damage = stats.damage * 18 * (1 + (level - 1) * 0.2);
+  for (const enemy of enemies) {
+    if (enemy.health <= 0) continue;
+    const dx = enemy.x - player.x;
+    const dy = enemy.y - player.y;
+    const distance = Math.hypot(dx, dy);
+    const enemyAngle = Math.atan2(dy, dx);
+    const angleDifference = Math.atan2(Math.sin(enemyAngle - angle), Math.cos(enemyAngle - angle));
+    if (distance <= range + enemy.radius && Math.abs(angleDifference) <= halfAngle) {
+      enemy.health -= damage;
+      burst(enemy.x, enemy.y, '#67e8f9', 10, 95);
+      if (enemy.health <= 0) {
+        score += 1;
+        burst(enemy.x, enemy.y, '#c084fc', 12, 95);
+      }
+    }
+  }
+  effects.push({ kind: 'wave', from: { x: player.x, y: player.y }, angle, range, halfAngle, life: 0.32, maxLife: 0.32 });
+  screenShake = Math.max(screenShake, 3);
+  enemies = enemies.filter((enemy) => enemy.health > 0);
+}
+
 function explode(x: number, y: number, damage: number) {
   const radius = (76 + blastRadiusLevel * 15 + Math.max(0, weaponLevels.explosion - 1) * 10) * WORLD_SCALE;
   for (const enemy of enemies) {
@@ -475,7 +546,7 @@ function showUpgrade() {
   for (const button of overlay.querySelectorAll<HTMLButtonElement>('[data-upgrade]')) {
     button.addEventListener('click', () => {
       const id = button.dataset.upgrade as UpgradeId;
-      if (id === 'ember' || id === 'lightning' || id === 'laser' || id === 'explosion') {
+      if (id === 'ember' || id === 'lightning' || id === 'laser' || id === 'explosion' || id === 'blackhole' || id === 'wave') {
         weaponLevels[id] = Math.min(MAX_SKILL_LEVEL, weaponLevels[id] + 1);
       } else if (id === 'chain') {
         chainLevel = Math.min(MAX_SKILL_LEVEL, chainLevel + 1);
@@ -525,6 +596,8 @@ function updateHud() {
     weaponLevels.lightning > 0 ? `연쇄 번개 ${weaponLevels.lightning}` : '',
     weaponLevels.laser > 0 ? `레이저 ${weaponLevels.laser}` : '',
     weaponLevels.explosion > 0 ? `폭탄 ${weaponLevels.explosion}` : '',
+    weaponLevels.blackhole > 0 ? `블랙홀 ${weaponLevels.blackhole}` : '',
+    weaponLevels.wave > 0 ? `파동술 ${weaponLevels.wave}` : '',
   ].filter(Boolean);
   weaponsElement.textContent = activeWeapons.join('  ·  ');
 
@@ -533,6 +606,8 @@ function updateHud() {
   if (weaponLevels.lightning > 0) skills.push(['연쇄 번개', weaponLevels.lightning]);
   if (weaponLevels.laser > 0) skills.push(['관통 레이저', weaponLevels.laser]);
   if (weaponLevels.explosion > 0) skills.push(['잿불 폭탄', weaponLevels.explosion]);
+  if (weaponLevels.blackhole > 0) skills.push(['심연의 소용돌이', weaponLevels.blackhole]);
+  if (weaponLevels.wave > 0) skills.push(['파동술', weaponLevels.wave]);
   if (chainLevel > 0) skills.push(['번개 도약', chainLevel]);
   if (blastRadiusLevel > 0) skills.push(['폭발 범위', blastRadiusLevel]);
   if (statUpgradeLevels.damage > 0) skills.push(['공격력 강화', statUpgradeLevels.damage]);
@@ -555,6 +630,8 @@ function update(dt: number) {
   lightningClock -= dt;
   laserClock -= dt;
   explosionClock -= dt;
+  blackholeClock -= dt;
+  waveClock -= dt;
   saveClock -= dt;
 
   let dx = 0;
@@ -586,6 +663,14 @@ function update(dt: number) {
   if (weaponLevels.explosion > 0 && explosionClock <= 0) {
     launchBomb();
     explosionClock = Math.max(1.1, 3.2 - weaponLevels.explosion * 0.2) * stats.fireRate;
+  }
+  if (weaponLevels.blackhole > 0 && blackholeClock <= 0) {
+    launchBlackHoleOrb();
+    blackholeClock = Math.max(0.9, 1.9 - weaponLevels.blackhole * 0.12) * stats.fireRate;
+  }
+  if (weaponLevels.wave > 0 && waveClock <= 0) {
+    fireWave();
+    waveClock = Math.max(1.4, 3.4 - weaponLevels.wave * 0.22) * stats.fireRate;
   }
 
   if (spawnClock <= 0) {
@@ -627,7 +712,12 @@ function update(dt: number) {
       if (Math.hypot(dxShot, dyShot) < enemy.radius + shot.radius) {
         enemy.health -= shot.damage;
         shot.life = 0;
-        burst(shot.x, shot.y, '#fde68a', 5, 55);
+        if (shot.kind === 'blackhole') {
+          createBlackHole(enemy.x, enemy.y);
+          burst(enemy.x, enemy.y, '#a78bfa', 10, 70);
+        } else {
+          burst(shot.x, shot.y, '#fde68a', 5, 55);
+        }
         if (enemy.health <= 0) {
           score += 1;
           burst(enemy.x, enemy.y, '#c084fc', 12, 95);
@@ -636,6 +726,27 @@ function update(dt: number) {
       }
     }
   }
+  enemies = enemies.filter((enemy) => enemy.health > 0);
+
+  for (const hole of blackholes) {
+    hole.life -= dt;
+    hole.tickClock -= dt;
+    if (hole.tickClock <= 0) {
+      hole.tickClock += 0.32;
+      for (const enemy of enemies) {
+        if (enemy.health <= 0) continue;
+        if (Math.hypot(enemy.x - hole.x, enemy.y - hole.y) <= hole.radius + enemy.radius) {
+          enemy.health -= hole.damage;
+          burst(enemy.x, enemy.y, '#a78bfa', 3, 32);
+          if (enemy.health <= 0) {
+            score += 1;
+            burst(enemy.x, enemy.y, '#c084fc', 12, 95);
+          }
+        }
+      }
+    }
+  }
+  blackholes = blackholes.filter((hole) => hole.life > 0);
   enemies = enemies.filter((enemy) => enemy.health > 0);
 
   for (const enemy of enemies) {
@@ -722,6 +833,32 @@ function draw() {
       ctx.fill();
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  for (const hole of blackholes) {
+    const pulse = 0.94 + Math.sin(ambientTime * 8 + hole.x) * 0.06;
+    const glow = ctx.createRadialGradient(hole.x, hole.y, 1, hole.x, hole.y, hole.radius * pulse);
+    glow.addColorStop(0, 'rgba(2,3,12,.98)');
+    glow.addColorStop(0.25, 'rgba(17,10,42,.96)');
+    glow.addColorStop(0.55, 'rgba(109,40,217,.48)');
+    glow.addColorStop(1, 'rgba(76,29,149,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(hole.x, hole.y, hole.radius * pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(hole.x, hole.y);
+    ctx.rotate(ambientTime * 2.8);
+    ctx.strokeStyle = 'rgba(196,181,253,.8)';
+    ctx.lineWidth = 2 * WORLD_SCALE;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, hole.radius * 0.7, hole.radius * 0.2, 0, 0.15, Math.PI * 1.8);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(103,232,249,.65)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, hole.radius * 0.48, hole.radius * 0.14, 0, Math.PI, Math.PI * 2.75);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -870,15 +1007,16 @@ function draw() {
 
   for (const shot of shots) {
     const length = Math.hypot(shot.vx, shot.vy) || 1;
-    ctx.strokeStyle = shot.kind === 'bomb' ? 'rgba(251,146,60,.55)' : 'rgba(254,240,138,.35)';
+    const shotColor = shot.kind === 'bomb' ? '#fb923c' : shot.kind === 'blackhole' ? '#c4b5fd' : '#fde047';
+    ctx.strokeStyle = shot.kind === 'bomb' ? 'rgba(251,146,60,.55)' : shot.kind === 'blackhole' ? 'rgba(167,139,250,.55)' : 'rgba(254,240,138,.35)';
     ctx.lineWidth = shot.radius;
     ctx.beginPath();
     ctx.moveTo(shot.x - shot.vx / length * 18 * WORLD_SCALE, shot.y - shot.vy / length * 18 * WORLD_SCALE);
     ctx.lineTo(shot.x, shot.y);
     ctx.stroke();
     ctx.shadowBlur = 14 * WORLD_SCALE;
-    ctx.shadowColor = shot.kind === 'bomb' ? '#fb923c' : '#fde047';
-    ctx.fillStyle = shot.kind === 'bomb' ? '#fb923c' : '#fff7b2';
+    ctx.shadowColor = shotColor;
+    ctx.fillStyle = shot.kind === 'blackhole' ? '#17102c' : shot.kind === 'bomb' ? '#fb923c' : '#fff7b2';
     ctx.beginPath();
     ctx.arc(shot.x, shot.y, shot.radius, 0, Math.PI * 2);
     ctx.fill();
@@ -929,6 +1067,24 @@ function draw() {
       ctx.stroke();
       ctx.strokeStyle = '#fdf4ff';
       ctx.lineWidth = 4 * WORLD_SCALE;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    } else if (effect.kind === 'wave') {
+      const progress = 1 - alpha;
+      const waveRadius = effect.range * (0.25 + progress * 0.75);
+      ctx.translate(effect.from.x, effect.from.y);
+      ctx.fillStyle = 'rgba(103,232,249,.24)';
+      ctx.strokeStyle = '#a5f3fc';
+      ctx.lineWidth = 4 * WORLD_SCALE;
+      ctx.shadowBlur = 18 * WORLD_SCALE;
+      ctx.shadowColor = '#22d3ee';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, waveRadius, effect.angle - effect.halfAngle, effect.angle + effect.halfAngle);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, waveRadius, effect.angle - effect.halfAngle, effect.angle + effect.halfAngle);
       ctx.stroke();
       ctx.shadowBlur = 0;
     } else {

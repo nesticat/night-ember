@@ -22,14 +22,14 @@ describe('game helpers', () => {
 
   it('offers distinct weapon choices and describes unlocked upgrades', () => {
     const progress: UpgradeProgress = {
-      weaponLevels: { ember: 1, lightning: 1, laser: 0, explosion: 0 },
+      weaponLevels: { ember: 1, lightning: 1, laser: 0, explosion: 0, blackhole: 0, wave: 0 },
       statUpgradeLevels: { damage: 0, fireRate: 0, speed: 0, firePower: 0 },
       chainLevel: 0,
       blastRadiusLevel: 0,
     };
     const options = getUpgradeOptions(4, progress);
     expect(new Set(options.map((option) => option.id)).size).toBe(3);
-    const lightningUpgrade = Array.from({ length: 10 }, (_, index) => getUpgradeOptions(index + 1, progress))
+    const lightningUpgrade = Array.from({ length: 12 }, (_, index) => getUpgradeOptions(index + 1, progress))
       .flat()
       .find((option) => option.id === 'lightning');
     expect(lightningUpgrade?.name).toBe('연쇄 번개 강화');
@@ -37,12 +37,14 @@ describe('game helpers', () => {
     expect(getUpgradeOptions(1).map((option) => option.id)).toContain('lightning');
     expect(getUpgradeOptions(2).map((option) => option.id)).toContain('explosion');
     expect(getUpgradeOptions(2).map((option) => option.id)).toContain('laser');
-    expect(getUpgradeOptions(2).map((option) => option.id)).toContain('chain');
+    expect(getUpgradeOptions(2).map((option) => option.id)).toContain('blackhole');
+    expect(getUpgradeOptions(3).map((option) => option.id)).toContain('wave');
+    expect(getUpgradeOptions(3).map((option) => option.id)).toContain('chain');
   });
 
   it('stops offering skills at their cap and provides a continue choice when complete', () => {
     const progress: UpgradeProgress = {
-      weaponLevels: { ember: MAX_SKILL_LEVEL, lightning: MAX_SKILL_LEVEL, laser: MAX_SKILL_LEVEL, explosion: MAX_SKILL_LEVEL },
+      weaponLevels: { ember: MAX_SKILL_LEVEL, lightning: MAX_SKILL_LEVEL, laser: MAX_SKILL_LEVEL, explosion: MAX_SKILL_LEVEL, blackhole: MAX_SKILL_LEVEL, wave: MAX_SKILL_LEVEL },
       statUpgradeLevels: { damage: MAX_SKILL_LEVEL, fireRate: MAX_SKILL_LEVEL, speed: MAX_SKILL_LEVEL, firePower: MAX_SKILL_LEVEL },
       chainLevel: MAX_SKILL_LEVEL,
       blastRadiusLevel: MAX_SKILL_LEVEL,
